@@ -4,9 +4,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Counterspace Typography Timeline</title>
+<!-- Search and link previews. Per-event pages (/e/<slug>/), /events/ and sitemap.xml are
+     generated at deploy time by scripts/build-share-pages.mjs -->
+<meta name="description" content="An interactive history of typography from 15,000 BCE to today: writing systems, type designers, foundries and technologies, with live font specimens and sources.">
+<link rel="canonical" href="https://timeline.counterspace.us/">
+<meta name="theme-color" content="#111110">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Counterspace">
+<meta property="og:title" content="Counterspace Typography Timeline">
+<meta property="og:description" content="17,000 years of letterforms on one scrolling line, from cave marks to variable fonts, with live specimens and sources.">
+<meta property="og:url" content="https://timeline.counterspace.us/">
+<meta property="og:image" content="https://timeline.counterspace.us/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Counterspace Typography Timeline: 15,000 BCE to 2026 CE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Counterspace Typography Timeline">
+<meta name="twitter:description" content="17,000 years of letterforms on one scrolling line, from cave marks to variable fonts, with live specimens and sources.">
+<meta name="twitter:image" content="https://timeline.counterspace.us/og-image.png">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"Counterspace Typography Timeline",
+ "url":"https://timeline.counterspace.us/",
+ "description":"An interactive history of typography from 15,000 BCE to today, with live font specimens and sources.",
+ "publisher":{"@type":"Organization","name":"Counterspace","url":"https://counterspace.us"}}
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Crimson+Pro:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
 <!-- Bump ?v= whenever timeline.css changes, so browsers and caches fetch the new file -->
-<link rel="stylesheet" href="timeline.css?v=2026-12-03">
+<link rel="stylesheet" href="timeline.css?v=2026-12-03b">
 <!-- Kept inline so screen-reader-only text stays hidden even if an old timeline.css is cached -->
 <style>.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}</style>
 <!-- Google Analytics -->
@@ -21,6 +46,7 @@ gtag('config', 'G-1TVQ0T42R7');
 <body>
 
 <a class="skip-link" href="#tl-wrap">Skip to timeline</a>
+<noscript><p>The timeline needs JavaScript. <a href="/events/">Browse every event as a list</a>.</p></noscript>
 <div id="cursor" aria-hidden="true"></div>
 <div id="cursor-ring" aria-hidden="true"></div>
 
@@ -72,6 +98,7 @@ gtag('config', 'G-1TVQ0T42R7');
     <div id="popup-date"></div>
     <h2 id="popup-title"></h2>
     <div id="popup-meta"></div>
+    <button id="popup-share" type="button">Share event</button>
     <img id="popup-img" src="" alt="">
     <div id="popup-desc"></div>
     <div class="popup-clear"></div>
@@ -1034,6 +1061,41 @@ document.getElementById('popup-related').addEventListener('click', e => {
   setTimeout(() => showPopup(target), 80);
 });
 
+// Share links point at /e/<slug>/, a static page (built at deploy) that carries this
+// event's link-preview tags and then forwards to /#<slug>.
+const SITE_URL = 'https://timeline.counterspace.us';
+function shareUrlFor(ev) { return SITE_URL + '/e/' + encodeURIComponent(slugFor(ev)) + '/'; }
+
+const shareBtn = document.getElementById('popup-share');
+let shareResetTimer = null;
+function shareFeedback(msg) {
+  shareBtn.textContent = msg;
+  announce(msg);
+  clearTimeout(shareResetTimer);
+  shareResetTimer = setTimeout(() => { shareBtn.textContent = 'Share event'; }, 2000);
+}
+shareBtn.addEventListener('click', async e => {
+  e.stopPropagation();
+  if (!popupEv) return;
+  const ev = popupEv;
+  const url = shareUrlFor(ev);
+  // Native share sheet on phones; copy the link everywhere else
+  if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ title: ev.name + ' · Typography Timeline', url });
+      track('share', { method: 'native', content_type: 'typography_event', item_id: ev.name });
+    } catch (err) { /* share sheet dismissed */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    track('share', { method: 'copy_link', content_type: 'typography_event', item_id: ev.name });
+    shareFeedback('Link copied');
+  } catch (err) {
+    window.prompt('Copy this link:', url);
+  }
+});
+
 async function showPopup(ev) {
   blocked = true;
   inertia = 0;
@@ -1042,6 +1104,7 @@ async function showPopup(ev) {
     popupReturnFocus = a && a !== document.body && !document.getElementById('popup').contains(a) ? a : null;
   }
   popupEv = ev;
+  shareBtn.textContent = 'Share event';
   history.replaceState(null, '', '#' + slugFor(ev));
   track('select_content', { content_type: 'typography_event', item_id: ev.name });
 

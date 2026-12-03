@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- Source for frontend/og-image.png (1200×630 link-preview image).
+     Re-render: node scripts/share/render-og-image.mjs -->
+<html lang="en"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400&family=Crimson+Pro:ital,wght@1,300&family=UnifrakturMaguntia&family=EB+Garamond:ital@1&family=Libre+Baskerville&family=Bodoni+Moda:wght@700&family=Jost:wght@500&family=Space+Grotesk:wght@300&display=block" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;background:#111110;color:#ccc8bc;overflow:hidden;position:relative;font-family:'DM Mono',monospace}
+.kicker{position:absolute;left:72px;top:50px;font-size:16px;letter-spacing:.32em;text-transform:uppercase;color:#706b60}
+h1{position:absolute;left:66px;top:82px;font:400 146px/.88 'Bebas Neue';letter-spacing:.01em;color:#E8E8E8}
+.range{position:absolute;left:72px;top:346px;font-size:22px;letter-spacing:.2em;color:#e8801a}
+.ruler{position:absolute;left:0;right:0;top:520px;height:1px;background:#3d3b35}
+.tick{position:absolute;top:514px;width:1px;height:13px;background:#3d3b35}
+.ev{position:absolute;bottom:110px;transform:translateX(-50%);text-align:center}
+.ev .w{display:block;font-size:40px;line-height:1;color:#ccc8bc;white-space:nowrap}
+.ev .y{display:block;margin-top:10px;font-size:12px;letter-spacing:.16em;color:#706b60}
+.ev .stem{display:block;margin:10px auto 0;width:1px;height:22px;background:#3d3b35}
+.dot{position:absolute;top:515px;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:#e8801a}
+.url{position:absolute;left:72px;bottom:44px;font-size:15px;letter-spacing:.18em;color:#706b60}
+.tag{position:absolute;right:72px;bottom:42px;font:italic 300 24px 'Crimson Pro';color:#706b60}
+</style></head><body>
+<div class="kicker">Counterspace</div>
+<h1>Typography<br>Timeline</h1>
+<div class="range">15,000 BCE — 2026 CE</div>
+<div class="ruler"></div>
+<script>
+const evs=[
+  [150,'Aa',"'UnifrakturMaguntia'",'1455'],
+  [330,'Garamond',"italic 400 40px 'EB Garamond'",'1530'],
+  [540,'Baskerville',"'Libre Baskerville'",'1757'],
+  [745,'Bodoni',"700 40px 'Bodoni Moda'",'1798'],
+  [910,'Futura',"500 40px 'Jost'",'1927'],
+  [1080,'Variable',"300 40px 'Space Grotesk'",'2016'],
+];
+for(let x=36;x<1200;x+=36){const t=document.createElement('div');t.className='tick';t.style.left=x+'px';document.body.appendChild(t)}
+for(const [x,w,f,y] of evs){
+  const d=document.createElement('div');d.className='ev';d.style.left=x+'px';
+  d.innerHTML='<span class="w"></span><span class="y">'+y+'</span><span class="stem"></span>';
+  const s=d.querySelector('.w');s.textContent=w;
+  if(f.includes('px')) s.style.font=f; else s.style.fontFamily=f;
+  document.body.appendChild(d);
+  const dot=document.createElement('div');dot.className='dot';dot.style.left=x+'px';document.body.appendChild(dot);
+}
+</script>
+<div class="url">timeline.counterspace.us</div>
+<div class="tag">17,000 years of letterforms</div>
+</body></html>

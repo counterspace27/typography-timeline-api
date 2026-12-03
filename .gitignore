@@ -1,0 +1,6 @@
+node_modules/
+.env*
+# Built at deploy time by scripts/build-share-pages.mjs
+frontend/e/
+frontend/events/
+frontend/sitemap.xml
