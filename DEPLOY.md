@@ -178,6 +178,11 @@ Then upload the updated HTML to DreamHost via FTP.
 over SFTP whenever a push to `main` changes `frontend/`. No more manual uploads.
 It only adds or overwrites files; it never deletes anything on the server.
 
+Before uploading, it runs `scripts/build-share-pages.mjs`, which reads `/api/export` and writes
+`e/<slug>/index.html` (one link-preview page per event card), `events/index.html` and
+`sitemap.xml` into `frontend/`. The workflow also runs daily at 09:17 UTC so newly added events
+get their pages. If the API is down, the build is skipped with a warning and the deploy carries on.
+
 ### One-time setup
 
 1. **Make sure the DreamHost user can use SFTP.** DreamHost panel → **Websites → SFTP Users &
