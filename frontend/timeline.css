@@ -5,6 +5,7 @@
     --surface3: #333330;
     --orange: #e8801a;
     --orange-dim: #8a4e10;
+    --orange-bg: rgba(232,128,26,.08);
     --text: #ccc8bc;
     --text-dim: #706b60;
     --text-dimmer: #3d3b35;
@@ -642,3 +643,15 @@
   color: var(--orange);
   background: var(--orange-bg);
 }
+/* ── POPUP: META, RELATED, SOURCES ─────────────────────────────── */
+#popup-meta { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); margin:-8px 0 14px; }
+.popup-section { margin-top:14px; padding-top:12px; border-top:1px solid #2e2e2a; }
+.popup-section-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:.15em; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px; }
+.popup-rel { display:grid; grid-template-columns:96px 1fr auto; gap:10px; align-items:baseline; width:100%; text-align:left;
+  background:transparent; border:0; padding:5px 0; color:var(--text); cursor:pointer; font:inherit; }
+.popup-rel:hover .popup-rel-name { color:var(--orange); }
+.popup-rel-kind, .popup-rel-date { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-dim); }
+.popup-rel-name { font-family:'Crimson Pro',serif; font-size:15px; transition:color .15s; }
+#popup-sources a { display:block; font-family:'Crimson Pro',serif; font-size:14px; color:var(--text); text-decoration:none; padding:3px 0; }
+#popup-sources a:hover { color:var(--orange); }
+#popup-credit { margin-top:10px; font-family:'DM Mono',monospace; font-size:9px; color:var(--text-dimmer); letter-spacing:.05em; }

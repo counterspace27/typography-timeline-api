@@ -47,7 +47,50 @@ async function initDb() {
   `)
 }
 
-initDb().catch(e => console.error('DB init error:', e.message))
+// Additive columns from migrations/001_content_fields.sql, applied if missing
+const TYPO_EXTRA_COLUMNS = {
+  category:     "TEXT NOT NULL DEFAULT ''",
+  script:       "TEXT NOT NULL DEFAULT ''",
+  region:       "TEXT NOT NULL DEFAULT ''",
+  designer:     "TEXT NOT NULL DEFAULT ''",
+  sources:      "TEXT NOT NULL DEFAULT '[]'",
+  slug:         "TEXT NOT NULL DEFAULT ''",
+  specimenText: "TEXT NOT NULL DEFAULT ''",
+  fontIsProxy:  'INTEGER NOT NULL DEFAULT 0',
+  imageCredit:  "TEXT NOT NULL DEFAULT ''",
+}
+
+async function addMissingColumns(table, columns) {
+  const info = await db.execute(`PRAGMA table_info(${table})`)
+  const have = new Set(info.rows.map(r => r.name))
+  for (const [col, def] of Object.entries(columns)) {
+    if (!have.has(col)) await db.execute(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`)
+  }
+}
+
+async function ensureSchema() {
+  await addMissingColumns('TypographyEvent', TYPO_EXTRA_COLUMNS)
+  await addMissingColumns('ArtMovement', { row: 'INTEGER' })
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS EventLink (
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,
+      fromId    INTEGER NOT NULL REFERENCES TypographyEvent(id) ON DELETE CASCADE,
+      toId      INTEGER NOT NULL REFERENCES TypographyEvent(id) ON DELETE CASCADE,
+      kind      TEXT    NOT NULL DEFAULT 'related',
+      createdAt TEXT    NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (fromId, toId, kind)
+    )`)
+  // Backfill slugs for rows that don't have one yet
+  const missing = await db.execute("SELECT id, year, name FROM TypographyEvent WHERE slug = '' ORDER BY year, id")
+  for (const row of missing.rows) {
+    await db.execute({ sql: 'UPDATE TypographyEvent SET slug = ? WHERE id = ?',
+      args: [await uniqueSlug(row.name, row.year, row.id), row.id] })
+  }
+  await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS TypographyEvent_slug ON TypographyEvent(slug) WHERE slug <> ''")
+}
+
+// Every request waits for the schema to be ready (once per cold start)
+const ready = initDb().then(ensureSchema).catch(e => console.error('DB init error:', e.message))
 
 // ── CORS ─────────────────────────────────────────────────────────────
 const allowedOrigins = [
@@ -72,6 +115,7 @@ app.use(cors({
   credentials: true,
 }))
 app.use(express.json())
+app.use(async (req, res, next) => { await ready; next() })
 
 // ── Write auth ───────────────────────────────────────────────────────
 // POST/PATCH/DELETE need an `x-api-key` header matching WRITE_API_KEY.
@@ -106,9 +150,58 @@ app.use('/api', (req, res, next) =>
 // ── Helpers ───────────────────────────────────────────────────────────
 function fmtY(y) { return y <= 0 ? `${Math.abs(y)} BCE` : `${y} CE` }
 
-function rowToObj(row) {
-  // libsql returns rows as objects already
-  return row
+// Same rules as slugify() in frontend/index.html, so existing #deep-links keep working
+function slugify(name) {
+  return String(name).toLowerCase()
+    .replace(/'/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+async function uniqueSlug(name, year, exceptId = 0) {
+  const base = slugify(name) || `event-${year}`
+  for (let n = 0; n < 50; n++) {
+    const candidate = n === 0 ? base : n === 1 ? `${base}-${Math.abs(year)}` : `${base}-${n}`
+    const hit = await db.execute({ sql: 'SELECT id FROM TypographyEvent WHERE slug = ? AND id <> ?', args: [candidate, exceptId] })
+    if (!hit.rows.length) return candidate
+  }
+  return `${base}-${Date.now()}`
+}
+
+const CATEGORIES = ['writing system', 'tool & technology', 'typeface', 'designer',
+  'foundry & business', 'standard & format', 'publication']
+const LINK_KINDS = ['related', 'influenced', 'revival_of', 'successor_of', 'same_designer']
+
+// sources: accept an array of {title,url} (or a JSON string of one); keep only http(s) urls
+function normSources(v) {
+  if (typeof v === 'string') { try { v = JSON.parse(v || '[]') } catch { v = [] } }
+  if (!Array.isArray(v)) v = []
+  return JSON.stringify(v
+    .filter(x => x && /^https?:\/\//i.test(String(x.url || '')))
+    .map(x => ({ title: String(x.title || x.url).slice(0, 200), url: String(x.url) })))
+}
+
+// API shape for a typography row: sources as an array, fontIsProxy as a boolean
+function typoOut(row) {
+  let sources = []
+  try { sources = JSON.parse(row.sources || '[]') } catch {}
+  return { ...row, sources, fontIsProxy: !!row.fontIsProxy }
+}
+
+const TYPO_FIELDS = ['year', 'dateLabel', 'name', 'description', 'imageUrl', 'position', 'fontName',
+  'category', 'script', 'region', 'designer', 'sources', 'slug', 'specimenText', 'fontIsProxy', 'imageCredit']
+
+function typoValue(field, v) {
+  if (field === 'year') return Number(v)
+  if (field === 'sources') return normSources(v)
+  if (field === 'fontIsProxy') return v ? 1 : 0
+  return v == null ? '' : String(v)
+}
+
+function validateTypo(body) {
+  if ('category' in body && body.category && !CATEGORIES.includes(body.category))
+    return `category must be one of: ${CATEGORIES.join(', ')}`
+  return null
 }
 
 function applySearch(rows, q) {
@@ -116,6 +209,7 @@ function applySearch(rows, q) {
   const term = q.toLowerCase()
   return rows.filter(r => {
     const fields = [r.name, r.dateLabel, r.datesLabel, r.description,
+      r.designer, r.category, r.script, r.region,
       String(r.year ?? ''), String(r.startYear ?? ''), String(r.endYear ?? '')]
     return fields.filter(Boolean).some(f => f.toLowerCase().includes(term))
   })
@@ -134,11 +228,13 @@ function sortRows(rows, sort, order) {
 
 app.get('/api/typography', async (req, res) => {
   try {
-    const { q, sort = 'year', order = 'asc' } = req.query
+    const { q, sort = 'year', order = 'asc', category, script } = req.query
     const result = await db.execute('SELECT * FROM TypographyEvent')
     let rows = result.rows
+    if (category) rows = rows.filter(r => r.category === category)
+    if (script)   rows = rows.filter(r => r.script === script)
     if (q) rows = applySearch(rows, q)
-    rows = sortRows(rows, sort, order)
+    rows = sortRows(rows, sort, order).map(typoOut)
     res.json({ data: rows, total: rows.length })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
@@ -147,42 +243,102 @@ app.get('/api/typography/:id', async (req, res) => {
   try {
     const result = await db.execute({ sql: 'SELECT * FROM TypographyEvent WHERE id = ?', args: [req.params.id] })
     if (!result.rows.length) return res.status(404).json({ error: 'Not found' })
-    res.json(result.rows[0])
+    res.json(typoOut(result.rows[0]))
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
 app.post('/api/typography', async (req, res) => {
   try {
-    const { year, dateLabel, name, description, imageUrl, position, fontName } = req.body
-    if (!year || !name) return res.status(400).json({ error: 'year and name required' })
+    const b = req.body
+    if (b.year == null || b.year === '' || !b.name) return res.status(400).json({ error: 'year and name required' })
+    const bad = validateTypo(b)
+    if (bad) return res.status(400).json({ error: bad })
+    const row = {
+      ...Object.fromEntries(TYPO_FIELDS.filter(f => f in b).map(f => [f, typoValue(f, b[f])])),
+      dateLabel: b.dateLabel || fmtY(Number(b.year)),
+      position:  b.position || 'top',
+    }
+    row.slug = await uniqueSlug(b.slug || b.name, row.year)
+    const cols = Object.keys(row)
     const result = await db.execute({
-      sql: `INSERT INTO TypographyEvent (year, dateLabel, name, description, imageUrl, position, fontName)
-            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-      args: [Number(year), dateLabel || fmtY(Number(year)), name, description || '', imageUrl || '', position || 'top', fontName || '']
+      sql: `INSERT INTO TypographyEvent (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) RETURNING *`,
+      args: cols.map(c => row[c])
     })
-    res.status(201).json(result.rows[0])
+    res.status(201).json(typoOut(result.rows[0]))
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
 app.patch('/api/typography/:id', async (req, res) => {
   try {
-    const allowed = ['year', 'dateLabel', 'name', 'description', 'imageUrl', 'position', 'fontName']
-    const fields = Object.keys(req.body).filter(k => allowed.includes(k))
+    const fields = Object.keys(req.body).filter(k => TYPO_FIELDS.includes(k))
     if (!fields.length) return res.status(400).json({ error: 'No valid fields' })
+    const bad = validateTypo(req.body)
+    if (bad) return res.status(400).json({ error: bad })
+    const values = fields.map(f => typoValue(f, req.body[f]))
+    const si = fields.indexOf('slug')
+    if (si !== -1) values[si] = await uniqueSlug(values[si], 0, Number(req.params.id))
     const sets = fields.map(f => `${f} = ?`).join(', ')
-    const args = [...fields.map(f => f === 'year' ? Number(req.body[f]) : req.body[f]), req.params.id]
     const result = await db.execute({
       sql: `UPDATE TypographyEvent SET ${sets}, updatedAt = datetime('now') WHERE id = ? RETURNING *`,
-      args
+      args: [...values, req.params.id]
     })
     if (!result.rows.length) return res.status(404).json({ error: 'Not found' })
-    res.json(result.rows[0])
+    res.json(typoOut(result.rows[0]))
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 
 app.delete('/api/typography/:id', async (req, res) => {
   try {
+    await db.execute({ sql: 'DELETE FROM EventLink WHERE fromId = ? OR toId = ?', args: [req.params.id, req.params.id] })
     await db.execute({ sql: 'DELETE FROM TypographyEvent WHERE id = ?', args: [req.params.id] })
+    res.json({ deleted: true })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// Related events, in both directions
+app.get('/api/typography/:id/related', async (req, res) => {
+  try {
+    const result = await db.execute({
+      sql: `SELECT l.id AS linkId, l.kind, CASE WHEN l.fromId = ? THEN 'out' ELSE 'in' END AS direction, t.*
+            FROM EventLink l
+            JOIN TypographyEvent t ON t.id = CASE WHEN l.fromId = ? THEN l.toId ELSE l.fromId END
+            WHERE l.fromId = ? OR l.toId = ?
+            ORDER BY t.year`,
+      args: Array(4).fill(req.params.id)
+    })
+    res.json({ data: result.rows.map(typoOut), total: result.rows.length })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// ── EVENT LINKS ───────────────────────────────────────────────────────
+
+app.get('/api/links', async (_, res) => {
+  try {
+    const result = await db.execute('SELECT * FROM EventLink ORDER BY id')
+    res.json({ data: result.rows, total: result.rows.length })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+app.post('/api/links', async (req, res) => {
+  try {
+    const fromId = Number(req.body.fromId), toId = Number(req.body.toId)
+    const kind = req.body.kind || 'related'
+    if (!fromId || !toId || fromId === toId) return res.status(400).json({ error: 'fromId and toId (different) required' })
+    if (!LINK_KINDS.includes(kind)) return res.status(400).json({ error: `kind must be one of: ${LINK_KINDS.join(', ')}` })
+    const both = await db.execute({ sql: 'SELECT COUNT(*) AS n FROM TypographyEvent WHERE id IN (?, ?)', args: [fromId, toId] })
+    if (Number(both.rows[0].n) !== 2) return res.status(404).json({ error: 'Event not found' })
+    const result = await db.execute({
+      sql: 'INSERT OR IGNORE INTO EventLink (fromId, toId, kind) VALUES (?, ?, ?) RETURNING *',
+      args: [fromId, toId, kind]
+    })
+    if (!result.rows.length) return res.status(409).json({ error: 'Link already exists' })
+    res.status(201).json(result.rows[0])
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+app.delete('/api/links/:id', async (req, res) => {
+  try {
+    await db.execute({ sql: 'DELETE FROM EventLink WHERE id = ?', args: [req.params.id] })
     res.json({ deleted: true })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
@@ -266,12 +422,13 @@ app.get('/api/movements/:id', async (req, res) => {
 
 app.post('/api/movements', async (req, res) => {
   try {
-    const { startYear, endYear, datesLabel, name, description } = req.body
+    const { startYear, endYear, datesLabel, name, description, row } = req.body
     if (!startYear || !endYear || !name) return res.status(400).json({ error: 'startYear, endYear, name required' })
     const result = await db.execute({
-      sql: `INSERT INTO ArtMovement (startYear, endYear, datesLabel, name, description)
-            VALUES (?, ?, ?, ?, ?) RETURNING *`,
-      args: [Number(startYear), Number(endYear), datesLabel || `${fmtY(Number(startYear))}–${fmtY(Number(endYear))}`, name, description || '']
+      sql: `INSERT INTO ArtMovement (startYear, endYear, datesLabel, name, description, row)
+            VALUES (?, ?, ?, ?, ?, ?) RETURNING *`,
+      args: [Number(startYear), Number(endYear), datesLabel || `${fmtY(Number(startYear))}–${fmtY(Number(endYear))}`, name, description || '',
+        row === '' || row == null ? null : Number(row)]
     })
     res.status(201).json(result.rows[0])
   } catch (e) { res.status(500).json({ error: e.message }) }
@@ -279,12 +436,13 @@ app.post('/api/movements', async (req, res) => {
 
 app.patch('/api/movements/:id', async (req, res) => {
   try {
-    const allowed = ['startYear', 'endYear', 'datesLabel', 'name', 'description']
+    const allowed = ['startYear', 'endYear', 'datesLabel', 'name', 'description', 'row']
     const fields = Object.keys(req.body).filter(k => allowed.includes(k))
     if (!fields.length) return res.status(400).json({ error: 'No valid fields' })
     const numFields = ['startYear', 'endYear']
+    const val = (f, v) => f === 'row' ? (v === '' || v == null ? null : Number(v)) : numFields.includes(f) ? Number(v) : v
     const sets = fields.map(f => `${f} = ?`).join(', ')
-    const args = [...fields.map(f => numFields.includes(f) ? Number(req.body[f]) : req.body[f]), req.params.id]
+    const args = [...fields.map(f => val(f, req.body[f])), req.params.id]
     const result = await db.execute({
       sql: `UPDATE ArtMovement SET ${sets}, updatedAt = datetime('now') WHERE id = ? RETURNING *`,
       args
@@ -313,7 +471,7 @@ app.get('/api/search', async (req, res) => {
       db.execute('SELECT * FROM ArtMovement'),
     ])
     res.json({
-      typography: applySearch(t.rows, q),
+      typography: applySearch(t.rows, q).map(typoOut),
       historical:  applySearch(h.rows, q),
       movements:   applySearch(a.rows, q),
     })
@@ -324,16 +482,21 @@ app.get('/api/search', async (req, res) => {
 
 app.get('/api/export', async (req, res) => {
   try {
-    const [t, h, a] = await Promise.all([
+    const [t, h, a, l] = await Promise.all([
       db.execute('SELECT * FROM TypographyEvent ORDER BY year ASC'),
       db.execute('SELECT * FROM HistoricalEvent ORDER BY year ASC'),
       db.execute('SELECT * FROM ArtMovement ORDER BY startYear ASC'),
+      db.execute('SELECT fromId, toId, kind FROM EventLink ORDER BY id'),
     ])
     const payload = {
       exportedAt: new Date().toISOString(),
-      typoEvents:   t.rows.map(e => ({ year: e.year, dateLabel: e.dateLabel, name: e.name, desc: e.description, img: e.imageUrl, pos: e.position })),
+      typoEvents:   t.rows.map(typoOut).map(e => ({ id: e.id, slug: e.slug, year: e.year, dateLabel: e.dateLabel, name: e.name,
+        desc: e.description, img: e.imageUrl, imgCredit: e.imageCredit, pos: e.position, fontName: e.fontName,
+        fontIsProxy: e.fontIsProxy, specimenText: e.specimenText, category: e.category, script: e.script,
+        region: e.region, designer: e.designer, sources: e.sources })),
+      links:        l.rows,
       histEvents:   h.rows.map(e => ({ year: e.year, dateLabel: e.dateLabel, name: e.name })),
-      artMovements: a.rows.map(m => ({ start: m.startYear, end: m.endYear, datesLabel: m.datesLabel, name: m.name, desc: m.description })),
+      artMovements: a.rows.map(m => ({ start: m.startYear, end: m.endYear, datesLabel: m.datesLabel, name: m.name, desc: m.description, row: m.row })),
     }
     res.setHeader('Content-Disposition', 'attachment; filename="timeline-data.json"')
     res.json(payload)
@@ -349,7 +512,9 @@ app.post('/api/seed', async (req, res) => {
   }
   try {
     const { seedDatabase } = await import('./seed-data.js')
+    await db.execute('DELETE FROM EventLink')
     const counts = await seedDatabase(db)
+    await ensureSchema() // backfill slugs for the seeded rows
     res.json({ seeded: true, ...counts })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })

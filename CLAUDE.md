@@ -35,12 +35,14 @@ unless `SEED_SECRET` is set and sent as `x-seed-secret`.
 GET/POST           /api/typography      GET/PATCH/DELETE /api/typography/:id
 GET/POST           /api/historical      GET/PATCH/DELETE /api/historical/:id
 GET/POST           /api/movements       GET/PATCH/DELETE /api/movements/:id
+GET  /api/typography/:id/related         — linked events, both directions
+GET/POST           /api/links           DELETE /api/links/:id   (EventLink)
 GET  /api/search?q=term   — searches all three types
 GET  /api/export          — timeline-ready JSON
 POST /api/seed            — requires x-seed-secret header
 GET  /api/health
 ```
-List endpoints accept `?q=`, `?sort=`, `?order=asc|desc`.
+List endpoints accept `?q=`, `?sort=`, `?order=asc|desc`; `/api/typography` also `?category=`, `?script=`.
 
 CORS allows: localhost:5173/3000, `*.vercel.app`, `*.dreamhost.com`, `*.counterspace.us`,
 `counterspace.us`, `timeline.counterspace.us`, plus `ALLOWED_ORIGIN`.
@@ -51,11 +53,17 @@ CORS allows: localhost:5173/3000, `*.vercel.app`, `*.dreamhost.com`, `*.counters
 TypographyEvent(id, year INTEGER /* negative = BCE */, dateLabel, name,
   description /* empty = text-only label, no card */, imageUrl,
   position /* top|upper|middle|lower|bottom */,
-  fontName /* exact Google Fonts family, e.g. "EB Garamond" */, createdAt, updatedAt)
+  fontName /* exact Google Fonts family, e.g. "EB Garamond" */,
+  category /* writing system|tool & technology|typeface|designer|foundry & business|standard & format|publication */,
+  script, region, designer, sources /* JSON [{title,url}], returned as an array */,
+  slug /* unique deep-link id, auto from name */, specimenText, fontIsProxy /* 0|1 */, imageCredit,
+  createdAt, updatedAt)
 HistoricalEvent(id, year, dateLabel, name, createdAt, updatedAt)
-ArtMovement(id, startYear, endYear, datesLabel, name, description, createdAt, updatedAt)
+ArtMovement(id, startYear, endYear, datesLabel, name, description, row /* 0-2 or NULL = auto */, createdAt, updatedAt)
+EventLink(id, fromId, toId, kind /* related|influenced|revival_of|successor_of|same_designer */, createdAt)
 ```
-Schema changes: run the migration in the Turso SQL console, then update `server.js`.
+Schema changes: add a file under `migrations/`, and make them additive. `ensureSchema()` in
+`server.js` adds missing columns/tables on cold start (and backfills slugs), so a deploy migrates Turso.
 
 ## Frontend (`frontend/`)
 
