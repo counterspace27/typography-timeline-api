@@ -5,7 +5,7 @@ Two repos, two Vercel projects, one DreamHost page.
 ```
 timeline-api/    → Vercel (Node.js API + Turso database)
 timeline-admin/  → Vercel (React admin UI, static)
-timeline.html    → DreamHost (your existing shared hosting)
+frontend/        → DreamHost (auto-deployed by GitHub Action, see "Frontend auto-deploy")
 ```
 
 ---
@@ -169,6 +169,42 @@ Then upload the updated HTML to DreamHost via FTP.
 2. Open `timeline-data.json`
 3. In `typography-timeline.html`, replace the `let typoEvents = [...]`, `let histEvents = [...]`, and `let artMovements = [...]` arrays with the exported data
 4. Upload to DreamHost via FTP
+
+---
+
+## Frontend auto-deploy (GitHub Action → DreamHost)
+
+`.github/workflows/deploy-frontend.yml` uploads everything in `frontend/` to DreamHost
+over SFTP whenever a push to `main` changes `frontend/`. No more manual uploads.
+It only adds or overwrites files; it never deletes anything on the server.
+
+### One-time setup
+
+1. **Make sure the DreamHost user can use SFTP.** DreamHost panel → **Websites → SFTP Users &
+   Domains** → the user that owns `timeline.counterspace.us` → user type must be **SFTP**
+   (or Shell), not plain FTP.
+2. **Add repository secrets.** GitHub → this repo → **Settings → Secrets and variables →
+   Actions → New repository secret**
+   (https://github.com/counterspace27/typography-timeline-api/settings/secrets/actions):
+
+   | Secret | Value |
+   |---|---|
+   | `DREAMHOST_HOST` | The SFTP server, shown next to the user in the DreamHost panel, e.g. `iad1-shared-b7-01.dreamhost.com` (or `timeline.counterspace.us`) |
+   | `DREAMHOST_USER` | The SFTP username |
+   | `DREAMHOST_PASSWORD` | That user's password. Leave out if you use `DREAMHOST_SSH_KEY` |
+   | `DREAMHOST_PATH` | The site folder, usually `/home/<username>/timeline.counterspace.us` (the folder that holds `index.html` today) |
+   | `DREAMHOST_SSH_KEY` | *Optional*, instead of a password: a private key whose public key is in `~/.ssh/authorized_keys` on DreamHost |
+   | `DREAMHOST_KNOWN_HOSTS` | *Optional*: output of `ssh-keyscan <DREAMHOST_HOST>`, to pin the server's host key. Without it the key is scanned on each run |
+
+3. **Test it.** GitHub → **Actions → Deploy frontend to DreamHost → Run workflow** (branch `main`).
+   The last step fetches `https://timeline.counterspace.us/index.html` and warns if it
+   doesn't match the commit, which usually means `DREAMHOST_PATH` is wrong.
+
+### Day to day
+
+Merge a PR that touches `frontend/` → the action runs → the site updates in about a minute.
+To redeploy without a change, use **Run workflow** as above. Each run is listed under the
+repo's **Actions** tab and the `dreamhost` environment.
 
 ---
 

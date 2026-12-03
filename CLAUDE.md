@@ -8,11 +8,13 @@ This repo is the **API**. The whole system is three pieces:
 | Piece | Where the code lives | Deploys to |
 |---|---|---|
 | API (this repo) — Node/Express + Turso | `counterspace27/typography-timeline-api` | Vercel → `typography-timeline-api.vercel.app` (auto on push to `main`) |
-| Public timeline — `frontend/index.html` + `frontend/timeline.css` | `frontend/` in this repo | **Manual upload** via DreamHost file manager → `timeline.counterspace.us/` (not deployed by Vercel) |
+| Public timeline — `frontend/index.html` + `frontend/timeline.css` | `frontend/` in this repo | GitHub Action `deploy-frontend.yml` → SFTP to DreamHost `timeline.counterspace.us/` on push to `main` touching `frontend/` (not deployed by Vercel) |
 | Standalone React admin (Vite) — the only admin UI | `counterspace27/-typography-timeline-admin` | Vercel, behind Basic Auth (`middleware.js`) |
 
-`frontend/` is the source of truth for the timeline. After a frontend change is merged, remind
-the user to upload both files to DreamHost. Vercel's `vercel.json` only builds `api/index.js`,
+`frontend/` is the source of truth for the timeline. Merging a frontend change to `main`
+uploads it to DreamHost automatically (`.github/workflows/deploy-frontend.yml`, needs the
+`DREAMHOST_*` repo secrets, see DEPLOY.md). After a merge, check the Actions run went green
+instead of asking the user to upload by hand. Vercel's `vercel.json` only builds `api/index.js`,
 so `frontend/` doesn't affect the API deploy.
 
 ## API

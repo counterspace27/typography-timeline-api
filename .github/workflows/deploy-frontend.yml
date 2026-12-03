@@ -1,0 +1,98 @@
+# Uploads frontend/ to DreamHost over SFTP whenever a change to it lands on main.
+# Setup (secrets to add, how to run it by hand) is in DEPLOY.md, "Frontend auto-deploy".
+name: Deploy frontend to DreamHost
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+
+# Never run two uploads at once; a newer merge waits for the one in flight.
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: dreamhost
+      url: https://timeline.counterspace.us
+    env:
+      DH_HOST: ${{ secrets.DREAMHOST_HOST }}
+      DH_USER: ${{ secrets.DREAMHOST_USER }}
+      DH_PATH: ${{ secrets.DREAMHOST_PATH }}
+      DH_PASSWORD: ${{ secrets.DREAMHOST_PASSWORD }}
+      DH_SSH_KEY: ${{ secrets.DREAMHOST_SSH_KEY }}
+      DH_KNOWN_HOSTS: ${{ secrets.DREAMHOST_KNOWN_HOSTS }}
+      SITE_URL: https://timeline.counterspace.us
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=""
+          for v in DH_HOST DH_USER DH_PATH; do
+            [ -n "${!v}" ] || missing="$missing ${v/DH_/DREAMHOST_}"
+          done
+          if [ -z "$DH_PASSWORD" ] && [ -z "$DH_SSH_KEY" ]; then
+            missing="$missing DREAMHOST_PASSWORD-or-DREAMHOST_SSH_KEY"
+          fi
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (see DEPLOY.md, Frontend auto-deploy)"
+            exit 1
+          fi
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          if [ -n "$DH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::notice::DREAMHOST_KNOWN_HOSTS not set; trusting the host key scanned now."
+            ssh-keyscan -T 15 "$DH_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+          if [ -n "$DH_SSH_KEY" ]; then
+            printf '%s\n' "$DH_SSH_KEY" > ~/.ssh/dreamhost_key
+            chmod 600 ~/.ssh/dreamhost_key
+          fi
+
+      - name: Upload frontend/ over SFTP
+        run: |
+          if [ -n "$DH_SSH_KEY" ]; then
+            CONNECT='set sftp:connect-program "ssh -a -x -i ~/.ssh/dreamhost_key -o BatchMode=yes";'
+            AUTH=(-u "$DH_USER,")
+          else
+            CONNECT='set sftp:connect-program "ssh -a -x -o BatchMode=no";'
+            export LFTP_PASSWORD="$DH_PASSWORD"
+            AUTH=(-u "$DH_USER" --env-password)
+          fi
+          # mirror -R uploads new and changed files only. No --delete, so nothing
+          # else in the site folder on DreamHost is ever removed.
+          lftp "${AUTH[@]}" "sftp://$DH_HOST" -e "
+            set net:max-retries 3; set net:timeout 30; $CONNECT
+            mirror -R --verbose --no-perms --exclude-glob .DS_Store frontend/ \"$DH_PATH\";
+            bye"
+
+      - name: Check the live site serves this version
+        run: |
+          for f in index.html timeline.css; do
+            want=$(sha256sum "frontend/$f" | cut -d' ' -f1)
+            got=$(curl -fsSL -H 'Cache-Control: no-cache' "$SITE_URL/$f?v=$GITHUB_SHA" | sha256sum | cut -d' ' -f1 || true)
+            if [ "$want" = "$got" ]; then
+              echo "✓ $f is live"
+            else
+              echo "::warning::$SITE_URL/$f does not match this commit yet. Check DREAMHOST_PATH points at the site folder, or a cache may still be serving the old file."
+            fi
+          done
