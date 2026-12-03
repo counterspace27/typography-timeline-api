@@ -11,7 +11,8 @@ This repo is the **API**. The whole system is three pieces:
 | Public timeline — `frontend/index.html` + `frontend/timeline.css` | `frontend/` in this repo | GitHub Action `deploy-frontend.yml` → SFTP to DreamHost `timeline.counterspace.us/` on push to `main` touching `frontend/` (not deployed by Vercel) |
 | Standalone React admin (Vite) — the only admin UI | `counterspace27/-typography-timeline-admin` | Vercel, behind Basic Auth (`middleware.js`) |
 
-`frontend/` is the source of truth for the timeline. Merging a frontend change to `main`
+`frontend/` is the source of truth for the timeline. When `timeline.css` changes, bump the
+`?v=` on its `<link>` in `index.html`, or browsers keep the cached old stylesheet. Merging a frontend change to `main`
 uploads it to DreamHost automatically (`.github/workflows/deploy-frontend.yml`, needs the
 `DREAMHOST_*` repo secrets, see DEPLOY.md). After a merge, check the Actions run went green
 instead of asking the user to upload by hand. Vercel's `vercel.json` only builds `api/index.js`,
