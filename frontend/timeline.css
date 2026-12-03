@@ -14,6 +14,7 @@
     --timeline-h: 64px;
     --ruler-h: 24px;
     --header-h: 96px;
+    --era-h: 32px;
   }
   * { margin:0; padding:0; box-sizing:border-box; }
   body {
@@ -21,14 +22,34 @@
     font-family: 'DM Mono', monospace;
     overflow: hidden; height: 100vh; width: 100vw;
     cursor: none; user-select: none;
+    -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none; touch-action: manipulation;
   }
+  /* Touch screens: system cursor, no custom ring */
+  body.touch-mode { cursor: auto; }
+  body.touch-mode #cursor, body.touch-mode #cursor-ring { display: none; }
+  /* Custom cursor is hidden for keyboard/mouse on buttons too, so keep a clear focus ring */
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+  .visually-hidden {
+    position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+  }
+  .skip-link {
+    position:fixed; top:8px; left:8px; z-index:10001; padding:8px 14px;
+    background:var(--orange); color:var(--bg); font-size:11px; letter-spacing:.12em;
+    text-transform:uppercase; text-decoration:none; transform:translateY(-200%);
+  }
+  .skip-link:focus { transform:none; }
   #cursor {
+    left:-100px; top:-100px;
     position:fixed; width:10px; height:10px;
     border:1.5px solid var(--orange); border-radius:50%;
     pointer-events:none; z-index:10000;
     transform:translate(-50%,-50%);
   }
   #cursor-ring {
+    left:-100px; top:-100px;
     position:fixed; width:30px; height:30px;
     border:1px solid rgba(232,128,26,0.22); border-radius:50%;
     pointer-events:none; z-index:9999;
@@ -42,7 +63,7 @@
     z-index:200; display:flex; align-items:center; padding:0 28px; gap:20px;
   }
   #title {
-    font-family:'Bebas Neue'; font-size:28px; letter-spacing:.1em;
+    font-family:'Bebas Neue'; font-size:28px; font-weight:400; letter-spacing:.1em;
     color:var(--orange); white-space:nowrap; flex-shrink:0; line-height:1;
   }
   #title span {
@@ -59,6 +80,7 @@
     height:34px; background:var(--surface); border:1px solid var(--surface2);
     position:relative; overflow:hidden;
     cursor:crosshair; transition:border-color .15s;
+    touch-action:none;
   }
   #mm-track:hover { border-color:var(--surface3); }
   #mm-track.dragging { cursor:grabbing; border-color:var(--orange-dim); }
@@ -91,7 +113,10 @@
   }
   #admin-btn:hover { border-color:var(--orange); color:var(--orange); }
   /* TIMELINE */
-  #tl-wrap { position:fixed; top:var(--header-h); left:0; right:0; bottom:0; overflow:hidden; }
+  /* Starts below the era bar (it used to sit under it and hide the top row of art-movement labels).
+     touch-action:none: swipes are handled in JS. */
+  #tl-wrap { position:fixed; top:calc(var(--header-h) + var(--era-h)); left:0; right:0; bottom:0; overflow:hidden; touch-action:none; }
+  #tl-wrap:focus { outline:none; }
   #tl-scroll { position:absolute; top:0; height:100%; will-change:transform; }
   /* RULER — two lines, dates float between them */
   #ruler {
@@ -144,7 +169,8 @@
     color:var(--text-dim); letter-spacing:.1em; text-transform:uppercase;
     white-space:nowrap; transition:color .2s;
   }
-  .art-mv:hover .art-mv-label { color:var(--orange); }
+  .art-mv:hover .art-mv-label, .art-mv:focus-visible .art-mv-label { color:var(--orange); }
+  .art-mv:focus-visible { outline:none; border-top-color:var(--orange); }
   /* CONNECTORS */
   .connector { position:absolute; width:1px; background:var(--surface2); pointer-events:none; }
   .ruler-dot {
@@ -159,6 +185,8 @@
     min-width:160px; max-width:230px; transition:border-color .18s,background .18s;
   }
   .t-card:hover { border-color:var(--orange); background:var(--highlight); }
+  .t-evt:focus-visible { outline:none; }
+  .t-evt:focus-visible .t-card { border-color:var(--orange); background:var(--highlight); box-shadow:0 0 0 2px var(--orange); }
   .t-thumb {
     width:46px; height:46px; flex-shrink:0; background:var(--surface2);
     border-radius:2px; overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:20px;
@@ -168,10 +196,10 @@
   .t-name { font-size:14px; color:var(--white); line-height:1.3; font-family:'Crimson Pro',serif; font-style:normal; }
   /* POPUP */
   #popup {
-    position:fixed; z-index:300; opacity:0; pointer-events:none;
-    transition:opacity .22s, top .15s;
+    position:fixed; z-index:300; opacity:0; pointer-events:none; visibility:hidden;
+    transition:opacity .22s, top .15s, visibility 0s linear .22s;
   }
-  #popup.on { opacity:1; pointer-events:all; }
+  #popup.on { opacity:1; pointer-events:all; visibility:visible; transition:opacity .22s, top .15s; }
   #popup-box {
     background:var(--surface); color:var(--text); border-radius:5px; padding:24px;
     width:480px; max-height:80vh; overflow-y:auto;
@@ -184,7 +212,7 @@
     color:var(--bg); font-size:13px; display:flex; align-items:center; justify-content:center;
   }
   #popup-date { font-size:11px; color:var(--orange); letter-spacing:.14em; margin-bottom:6px; font-family:'DM Mono'; text-transform:uppercase; }
-  #popup-title { font-size:24px; font-family:'Crimson Pro',serif; font-weight:600; color:var(--text); margin-bottom:14px; line-height:1.2; }
+  #popup-title { font-weight:600; font-size:24px; font-family:'Crimson Pro',serif; font-weight:600; color:var(--text); margin-bottom:14px; line-height:1.2; }
   #popup-img { width:140px; height:105px; object-fit:cover; float:left; margin:0 16px 10px 0; border-radius:2px; }
   #popup-img.hidden { display:none; }
   #popup-desc { font-size:14px; line-height:1.7; color:var(--text-dim); font-family:'Crimson Pro',serif; }
@@ -286,7 +314,7 @@
   top: var(--header-h);
   left: 0;
   right: 0;
-  height: 32px;
+  height: var(--era-h);
   background: var(--bg);
   border-bottom: 1px solid var(--surface2);
   z-index: 190;
@@ -438,9 +466,11 @@
   opacity:0; pointer-events:none;
   transition:transform .3s cubic-bezier(.16,1,.3,1), opacity .25s;
 }
+#search-panel { visibility:hidden; transition:transform .3s cubic-bezier(.16,1,.3,1), opacity .25s, visibility 0s linear .3s; }
 #search-panel.on {
-  opacity:1; pointer-events:all;
+  opacity:1; pointer-events:all; visibility:visible;
   transform:translateX(-50%) translateY(0);
+  transition:transform .3s cubic-bezier(.16,1,.3,1), opacity .25s;
 }
 
 /* Input row */
@@ -457,7 +487,9 @@
   color:var(--text); font-family:'DM Mono',monospace;
   font-size:16px; letter-spacing:.02em;
   caret-color:var(--orange);
+  -webkit-appearance:none; appearance:none; min-width:0;
 }
+#search-input::-webkit-search-cancel-button { display:none; }
 #search-input::placeholder { color:var(--text-dimmer); }
 #search-shortcut {
   font-size:9px; color:var(--text-dimmer);
@@ -495,13 +527,15 @@
   color:var(--text-dim); font-size:9px;
 }
 .sr-item {
+  width:100%; text-align:left; font:inherit; color:inherit;
   padding:9px 12px; margin-bottom:2px;
   background:transparent; border-radius:5px;
   cursor:pointer; transition:background .12s, border-color .12s;
   border:1px solid transparent;
   display:flex; align-items:baseline; gap:12px;
 }
-.sr-item:hover { background:var(--surface2); border-color:var(--orange-dim); }
+.sr-item:hover, .sr-item:focus-visible { background:var(--surface2); border-color:var(--orange-dim); outline:none; }
+.sr-item-name, .sr-item-desc, .sr-item-meta { display:block; }
 .sr-item-body { flex:1; min-width:0; }
 .sr-item-name {
   font-family:'Crimson Pro',serif; font-style:italic;
@@ -655,3 +689,114 @@
 #popup-sources a { display:block; font-family:'Crimson Pro',serif; font-size:14px; color:var(--text); text-decoration:none; padding:3px 0; }
 #popup-sources a:hover { color:var(--orange); }
 #popup-credit { margin-top:10px; font-family:'DM Mono',monospace; font-size:9px; color:var(--text-dimmer); letter-spacing:.05em; }
+
+/* ── POPUP AS BOTTOM SHEET (phones; class set in showPopup) ─────── */
+#popup.sheet {
+  left:0; right:0; bottom:0; top:auto;
+  transform:translateY(24px);
+  transition:opacity .22s, transform .25s cubic-bezier(.16,1,.3,1), visibility 0s linear .25s;
+}
+#popup.sheet.on { transform:none; transition:opacity .22s, transform .25s cubic-bezier(.16,1,.3,1); }
+#popup.sheet #popup-box {
+  width:100%; max-height:78vh; max-height:78dvh;
+  border-radius:14px 14px 0 0; border-bottom:0;
+  padding:22px 18px calc(22px + env(safe-area-inset-bottom));
+  overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  box-shadow:0 -12px 60px rgba(0,0,0,.7);
+}
+#popup.sheet #popup-x { width:36px; height:36px; font-size:15px; top:12px; right:12px; }
+#popup.sheet #popup-date, #popup.sheet #popup-title { padding-right:44px; }
+#popup.sheet #popup-img { width:112px; height:84px; margin-right:14px; }
+#popup.sheet #popup-specimen .sp-pangram { font-size:19px; line-height:24px; }
+#popup.sheet .popup-rel { grid-template-columns:84px 1fr auto; padding:8px 0; }
+#popup.sheet #popup-sources a { padding:6px 0; }
+#popup-font-links { flex-wrap:wrap; gap:10px; }
+#popup-box { overscroll-behavior:contain; }
+
+/* ── TABLETS / NARROW WINDOWS: minimap too narrow for its era labels ── */
+@media (max-width: 960px) {
+  #mm-era { display:none; }
+  #title { font-size:24px; }
+}
+
+/* ── PHONES (portrait) ─────────────────────────────────────────── */
+@media (max-width: 700px) {
+  :root { --header-h: 96px; --era-h: 36px; }
+  #header {
+    display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto;
+    align-content:center; padding:8px 16px 10px; gap:10px 12px;
+  }
+  #title { grid-column:1; grid-row:1; font-size:19px; letter-spacing:.07em; white-space:normal; }
+  #title span { font-size:8px; margin-top:3px; }
+  #search-btn {
+    grid-column:2; grid-row:1; margin:0; width:40px; height:40px; padding:0; font-size:16px; letter-spacing:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #search-btn .sb-label { display:none; }
+  #mm-wrap { grid-column:1 / -1; grid-row:2; max-width:none; margin:0; }
+  #mm-era { display:none; }
+  #mm-track { height:26px; }
+  #mm-label { display:none; }
+
+  #era-bar {
+    justify-content:flex-start; gap:22px; padding:0 16px;
+    overflow-x:auto; scrollbar-width:none; touch-action:pan-x;
+  }
+  #era-bar::-webkit-scrollbar { display:none; }
+  #era-bar.idle { opacity:.6; }
+  .era-btn { font-size:10px; padding:11px 0; }
+
+  #zone-l, #zone-r { display:none; }
+
+  /* Compact cards (sizes match CARD_W/CARD_H in buildTypoEvents) */
+  .t-card { padding:6px 8px; gap:8px; min-width:0; max-width:190px; }
+  .t-thumb { width:34px; height:34px; font-size:15px; }
+  .t-date { font-size:10px; margin-bottom:2px; }
+  .t-name { font-size:13px; line-height:1.25; }
+  .t-info { max-width:140px; }
+  .t-info-name { font-size:12px; }
+
+  #art-tt-box { width:auto; max-width:calc(100vw - 20px); }
+
+  #search-panel {
+    top:8px; bottom:auto; width:calc(100vw - 16px);
+    max-height:70vh; max-height:70dvh;
+    transform:translateX(-50%) translateY(-16px);
+  }
+  #search-bar { padding:10px 10px 10px 14px; }
+  #search-shortcut { display:none; }
+  #search-close { font-size:16px; padding:8px 10px; }
+  .sr-item { padding:11px 10px; }
+}
+
+/* ── SHORT SCREENS (landscape phones) ──────────────────────────── */
+@media (max-height: 560px) {
+  /* No room for the era bar; the minimap and search still navigate */
+  :root { --era-h: 0px; --timeline-h: 48px; }
+  #era-bar { display:none; }
+  .t-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:176px; }
+  .h-pill { padding:3px 10px; font-size:10px; }
+  .t-card { padding:6px 10px; gap:8px; min-width:0; max-width:200px; }
+  .t-thumb { display:none; }
+  .t-date { font-size:10px; margin-bottom:2px; }
+  .t-name { font-size:13px; line-height:1.25; }
+  #art-tt-box { padding:12px 16px; }
+  #att-name { font-size:20px; margin-bottom:6px; }
+  #search-panel { top:8px; bottom:auto; max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px);
+    transform:translateX(-50%) translateY(-16px); }
+  #search-shortcut { display:none; }
+}
+@media (max-height: 560px) and (min-width: 701px) {
+  :root { --header-h: 52px; }
+  #header { padding:0 20px; gap:16px; }
+  #title { font-size:20px; }
+  #title span { display:none; }
+  #mm-era, #mm-label { display:none; }
+  #mm-track { height:24px; }
+  #search-btn { padding:6px 12px; }
+  #zone-l, #zone-r { display:none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration:0s !important; transition-delay:0s !important; }
+}

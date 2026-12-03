@@ -17,15 +17,16 @@ gtag('config', 'G-1TVQ0T42R7');
 </head>
 <body>
 
-<div id="cursor"></div>
-<div id="cursor-ring"></div>
+<a class="skip-link" href="#tl-wrap">Skip to timeline</a>
+<div id="cursor" aria-hidden="true"></div>
+<div id="cursor-ring" aria-hidden="true"></div>
 
-<div id="header">
-  <div id="title">
+<header id="header">
+  <h1 id="title">
     Counterspace Typography Timeline
     <span>15,000 BCE — 2026 CE</span>
-  </div>
-  <div id="mm-wrap">
+  </h1>
+  <div id="mm-wrap" aria-hidden="true">
     <div id="mm-era">
       <span>15000 BCE</span><span>8000 BCE</span><span>1 CE</span><span>1000 CE</span><span>2026</span>
     </div>
@@ -35,10 +36,10 @@ gtag('config', 'G-1TVQ0T42R7');
       <div id="mm-hover"></div>
     </div>
   </div>
-  <button id="search-btn" onclick="openSearch()">&#8981; Search</button>
-</div>
+  <button id="search-btn" onclick="openSearch()" aria-label="Search the timeline" aria-haspopup="dialog"><span aria-hidden="true">&#8981;</span><span class="sb-label"> Search</span></button>
+</header>
 
-<nav id="era-bar">
+<nav id="era-bar" aria-label="Jump to era">
   <button class="era-btn" data-year="-15000">Prehistoric</button>
   <button class="era-btn" data-year="-3000">Antiquity</button>
   <button class="era-btn" data-year="1000">Medieval</button>
@@ -50,21 +51,23 @@ gtag('config', 'G-1TVQ0T42R7');
   <button class="era-btn" data-year="2010">Contemporary</button>
 </nav>
 
-<div id="zone-l"><div class="z-arr">&#8249;</div></div>
-<div id="zone-r"><div class="z-arr">&#8250;</div></div>
+<div id="zone-l" aria-hidden="true"><div class="z-arr">&#8249;</div></div>
+<div id="zone-r" aria-hidden="true"><div class="z-arr">&#8250;</div></div>
 
-<div id="tl-wrap">
+<main id="tl-wrap" tabindex="-1" aria-label="Timeline" aria-describedby="tl-help">
+  <p id="tl-help" class="visually-hidden">Use the left and right arrow keys to move between events, and Enter to open one. Page Up and Page Down move a screen at a time; Home and End go to the start and end. On touch screens, swipe to scroll.</p>
   <div id="tl-scroll">
-    <div id="ruler"></div>
-    <div id="hist-bar"></div>
+    <div id="ruler" aria-hidden="true"></div>
+    <div id="hist-bar" role="list" aria-label="World history"></div>
   </div>
-</div>
+</main>
+<div id="sr-status" class="visually-hidden" aria-live="polite"></div>
 
-<div id="popup">
+<div id="popup" role="dialog" aria-labelledby="popup-title" aria-describedby="popup-desc" aria-hidden="true">
   <div id="popup-box">
-    <button id="popup-x" onclick="closePopup()">&#10005;</button>
+    <button id="popup-x" onclick="closePopup()" aria-label="Close">&#10005;</button>
     <div id="popup-date"></div>
-    <div id="popup-title"></div>
+    <h2 id="popup-title"></h2>
     <div id="popup-meta"></div>
     <img id="popup-img" src="" alt="">
     <div id="popup-desc"></div>
@@ -85,7 +88,7 @@ gtag('config', 'G-1TVQ0T42R7');
   </div>
 </div>
 
-<div id="art-tt">
+<div id="art-tt" role="tooltip" aria-live="polite">
   <div id="art-tt-box">
     <div id="att-dates"></div>
     <div id="att-name"></div>
@@ -93,14 +96,14 @@ gtag('config', 'G-1TVQ0T42R7');
   </div>
 </div>
 
-<div id="search-panel">
+<div id="search-panel" role="dialog" aria-label="Search the timeline" aria-hidden="true">
   <div id="search-bar">
-    <span id="search-icon">&#8981;</span>
-    <input id="search-input" type="text" placeholder="Search events, movements, history&hellip;" autocomplete="off" spellcheck="false">
+    <span id="search-icon" aria-hidden="true">&#8981;</span>
+    <input id="search-input" type="search" placeholder="Search events, movements, history&hellip;" autocomplete="off" spellcheck="false" aria-label="Search events, movements and history" aria-controls="search-results" enterkeyhint="search">
     <span id="search-shortcut">ESC to close</span>
-    <button id="search-close" onclick="closeSearch()">&#10005;</button>
+    <button id="search-close" onclick="closeSearch()" aria-label="Close search">&#10005;</button>
   </div>
-  <div id="search-results"></div>
+  <div id="search-results" aria-live="polite"></div>
 </div>
 <div id="search-backdrop" onclick="closeSearch()"></div>
 
@@ -110,11 +113,29 @@ gtag('config', 'G-1TVQ0T42R7');
 // ===================================================================
 const YEAR_START   = -15000;
 const YEAR_END     = 2030;
-const HEADER_H     = 96;
-const ERA_BAR_H    = 32;
-const TIMELINE_TOP = HEADER_H + ERA_BAR_H;
 const RULER_H      = 24;
-const HIST_H       = 64;
+// Header, era bar and history bar heights come from the CSS variables in
+// timeline.css, so the media queries there are the single source of truth.
+let HEADER_H     = 96;
+let ERA_BAR_H    = 32;
+let TIMELINE_TOP = HEADER_H + ERA_BAR_H;
+let HIST_H       = 64;
+let compact      = false;   // phones: smaller cards
+let shortScreen  = false;   // landscape phones: tighter rows
+const COMPACT_MQ = '(max-width: 700px), (max-height: 560px)';
+const SHORT_MQ   = '(max-height: 560px)';
+const SHEET_MQ   = '(max-width: 700px)';   // popup becomes a bottom sheet
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function readLayout() {
+  const cs = getComputedStyle(document.documentElement);
+  HEADER_H     = parseFloat(cs.getPropertyValue('--header-h'))   || 96;
+  ERA_BAR_H    = parseFloat(cs.getPropertyValue('--era-h'))      || 32;
+  HIST_H       = parseFloat(cs.getPropertyValue('--timeline-h')) || 64;
+  TIMELINE_TOP = HEADER_H + ERA_BAR_H;
+  compact      = window.matchMedia(COMPACT_MQ).matches;
+  shortScreen  = window.matchMedia(SHORT_MQ).matches;
+}
 
 // Analytics helper — does nothing if Google Analytics is blocked or unavailable
 function track(name, params) {
@@ -187,6 +208,17 @@ function x2y(px) {
 
 function fmtY(y) { return y <= 0 ? Math.abs(y) + ' BCE' : y + ' CE'; }
 
+// Furthest the timeline can scroll
+function maxScroll() { return Math.max(0, TOTAL_W + BUFFER * 2 - window.innerWidth); }
+
+// Screen-reader announcements (visually hidden live region)
+let announceTimer = null;
+function announce(msg) {
+  const el = document.getElementById('sr-status');
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { el.textContent = msg; }, 60);
+}
+
 // Escape text from the API before it goes into innerHTML
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -214,8 +246,23 @@ let cursorX   = window.innerWidth / 2;
 let cursorY   = window.innerHeight / 2;
 let blocked   = false;
 let scrollVel = 0;
+let navItems  = [];   // event cards in left-to-right order: { ev, x, el }
+let popupEv   = null; // event whose popup is open
+let popupReturnFocus = null;
+
+// Touch mode: no custom cursor and no cursor-position scrolling; swipe instead.
+// Starts on for devices without hover, and flips with whatever pointer was used last.
+let touchMode = false;
+function setTouchMode(on) {
+  if (touchMode === on) return;
+  touchMode = on;
+  document.body.classList.toggle('touch-mode', on);
+  if (on) cursorX = window.innerWidth / 2;
+}
+setTouchMode(window.matchMedia('(hover: none)').matches);
 
 const tlScroll = document.getElementById('tl-scroll');
+const tlWrap   = document.getElementById('tl-wrap');
 const curEl    = document.getElementById('cursor');
 const curRing  = document.getElementById('cursor-ring');
 const eraBar   = document.getElementById('era-bar');
@@ -238,6 +285,7 @@ eraBar.addEventListener('mouseleave', () => {
 // BUILD
 // ===================================================================
 function buildTimeline() {
+  readLayout();
   buildScale();
   tlScroll.querySelectorAll('.t-evt,.t-info,.art-mv,.connector,.ruler-dot').forEach(e => e.remove());
   tlScroll.style.width = (TOTAL_W + BUFFER * 2) + 'px';
@@ -298,6 +346,7 @@ function buildHistBar(bar) {
   histEvents.slice().sort((a, b) => a.year - b.year).forEach(ev => {
     const el = document.createElement('div');
     el.className = 'h-evt';
+    el.setAttribute('role', 'listitem');
     const x = y2x(ev.year);
     el.style.left = x + 'px';
     el.innerHTML  = '<div class="h-pill">'
@@ -308,23 +357,28 @@ function buildHistBar(bar) {
     let row = rights.findIndex(r => x - half >= r + 6);
     if (row === -1) row = rights[0] <= rights[1] ? 0 : 1;
     rights[row] = x + half;
-    el.style.top = (row === 0 ? 6 : 34) + 'px';
+    el.style.top = (row === 0 ? (shortScreen ? 3 : 6) : (shortScreen ? 24 : 34)) + 'px';
   });
 }
 
 function buildArtMovements(aboveH, rulerTop) {
+  // Landscape phones don't have the height for the bands; movements stay searchable
+  if (shortScreen) return;
   artMovements.forEach((mv, i) => {
     const x1 = y2x(mv.start), x2 = y2x(mv.end), w = x2 - x1;
     const row = Number.isInteger(mv.row) && mv.row >= 0 && mv.row <= 2 ? mv.row : i % 3, topY = 28 + row * 28;
     const el = document.createElement('div');
     el.className = 'art-mv';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', 'Art movement: ' + mv.name + (mv.datesLabel ? ', ' + mv.datesLabel : ''));
+    el.dataset.x = (x1 + x2) / 2;
     el.style.left   = x1 + 'px';
     el.style.width  = w + 'px';
     el.style.top    = topY + 'px';
     el.style.height = (rulerTop - topY - 8) + 'px';
     el.innerHTML    = '<span class="art-mv-label">' + esc(mv.name) + '</span>';
-    el.addEventListener('click', e => {
-      e.stopPropagation();
+    const toggle = () => {
       const tt = document.getElementById('art-tt');
       if (tt.classList.contains('on') && tt.dataset.active === mv.name) {
         hideArtTT();
@@ -332,6 +386,10 @@ function buildArtMovements(aboveH, rulerTop) {
         showArtTT(mv);
         tt.dataset.active = mv.name;
       }
+    };
+    el.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); }
     });
     tlScroll.appendChild(el);
   });
@@ -364,11 +422,14 @@ function calcGlobalRowCount(sortedEvents, CARD_W, GAP) {
 }
 
 function buildTypoEvents(aboveH, belowH, rulerTop) {
-  const CARD_H    = 72;
-  const CARD_W    = 215;
+  // Sizes match .t-card in timeline.css (phones get compact cards,
+  // landscape phones text-only cards and no art-movement bands)
+  const CARD_H    = shortScreen ? 44 : compact ? 64 : 72;
+  const CARD_W    = shortScreen ? 190 : compact ? 185 : 215;
   const CARD_HALF = CARD_W / 2;
   const GAP       = 10;
-  const ART_H     = 90;
+  const ART_H     = shortScreen ? 4 : 90;
+  navItems = [];
 
   // Sort by x first so jitter and row assignment both work left-to-right
   const sorted = typoEvents
@@ -400,7 +461,8 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
   );
 
   const belowStart = rulerTop + RULER_H + 8;
-  const belowAvail = belowH - HIST_H - CARD_H - 16;
+  // (belowH already stops at the history bar; small screens use that space)
+  const belowAvail = compact ? belowH - CARD_H - 12 : belowH - HIST_H - CARD_H - 16;
   const BELOW_ROWS = Array.from({ length: NUM_ROWS }, (_, r) =>
     belowStart + (belowAvail / (NUM_ROWS - 1 || 1)) * r
   );
@@ -449,12 +511,17 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
     const cardLeft  = x - CARD_HALF;
     const cardRight = x + CARD_HALF;
 
-    // Real placement function using actual cardLeft
+    // Real placement function using actual cardLeft.
+    // On small screens rows sit closer together than a card is tall, so a
+    // lane also has to be clear in the rows it would visually overlap.
     function tryPlaceReal(rights, preferred) {
       const numRows = rights.length;
+      const ROWS_Y  = rights === aboveRight ? ABOVE_ROWS : BELOW_ROWS;
       const order   = Array.from({ length: numRows }, (_, k) => (preferred + k) % numRows);
       for (const r of order) {
-        if (cardLeft >= rights[r] + GAP) return r;
+        if (cardLeft < rights[r] + GAP) continue;
+        if (compact && rights.some((rr, k) => k !== r && Math.abs(ROWS_Y[k] - ROWS_Y[r]) < CARD_H + 4 && cardLeft < rr + GAP)) continue;
+        return r;
       }
       return -1;
     }
@@ -464,7 +531,15 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
 
     let row, goBelow;
 
-    if (forceBelow) {
+    // Small screens: if the preferred side is full, use the other side rather than overlap
+    const altAbove = compact && forceBelow && tryPlaceReal(belowRight, belowPreferred) === -1 ? tryPlaceReal(aboveRight, abovePreferred) : -1;
+    const altBelow = compact && forceAbove && tryPlaceReal(aboveRight, abovePreferred) === -1 ? tryPlaceReal(belowRight, belowPreferred) : -1;
+
+    if (altAbove !== -1) {
+      row = altAbove; goBelow = false;
+    } else if (altBelow !== -1) {
+      row = altBelow; goBelow = true;
+    } else if (forceBelow) {
       row = tryPlaceReal(belowRight, belowPreferred);
       if (row === -1) row = belowRight.indexOf(Math.min(...belowRight));
       goBelow = true;
@@ -526,7 +601,7 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
     // Nudge capped at 30% of row spacing — never reaches adjacent row
     const rowSpacing = (goBelow ? belowAvail : aboveAvail) / (NUM_ROWS - 1 || 1);
     const nudgeSeed  = ((ev.year * 2654435761) >>> 0) % 1000;
-    const nudge      = (nudgeSeed / 1000 - 0.5) * Math.min(rowSpacing * 0.3, 18);
+    const nudge      = compact ? 0 : (nudgeSeed / 1000 - 0.5) * Math.min(rowSpacing * 0.3, 18);
 
     let topY;
     if (goBelow) {
@@ -578,7 +653,16 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
         tlScroll.appendChild(dt);
       }
 
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-haspopup', 'dialog');
+      el.setAttribute('aria-label', (ev.dateLabel ? ev.dateLabel + ': ' : '') + ev.name);
+      el.dataset.x = x;
       el.addEventListener('click', () => showPopup(ev));
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPopup(ev); }
+      });
+      navItems.push({ ev, x, el });
     } else {
       el.className = 't-info';
       el.innerHTML = '<div class="t-info-date">' + esc(ev.dateLabel) + '</div>'
@@ -599,7 +683,20 @@ function updateEraNav() {
     if (centerYear >= ERAS[i].year) activeIdx = i;
   }
   document.querySelectorAll('.era-btn').forEach((btn, i) => {
-    btn.classList.toggle('era-active', i === activeIdx);
+    const on = i === activeIdx;
+    if (btn.classList.contains('era-active') !== on) {
+      btn.classList.toggle('era-active', on);
+      if (on) {
+        btn.setAttribute('aria-current', 'true');
+        // On phones the era bar scrolls sideways: keep the active era in view
+        const bar = btn.parentElement;
+        if (bar.scrollWidth > bar.clientWidth) {
+          bar.scrollLeft = btn.offsetLeft - (bar.clientWidth - btn.offsetWidth) / 2;
+        }
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    }
   });
 }
 
@@ -607,6 +704,7 @@ document.getElementById('era-bar').addEventListener('click', e => {
   const btn = e.target.closest('.era-btn');
   if (!btn) return;
   jumpTo(parseInt(btn.dataset.year, 10));
+  announce(btn.textContent.trim() + ', from ' + fmtY(parseInt(btn.dataset.year, 10)));
   track('select_content', { content_type: 'era', item_id: btn.textContent.trim() });
 });
 
@@ -650,27 +748,31 @@ function updateMMVP() {
   const vpW   = Math.max(4, (window.innerWidth / (TOTAL_W + BUFFER * 2)) * W);
   const vpL   = Math.min((scrollX / (TOTAL_W + BUFFER * 2)) * W, W - vpW);
   vp.style.left = vpL + 'px'; vp.style.width = vpW + 'px';
-  const cy = x2y(scrollX + window.innerWidth / 2);
+  const cy = x2y(scrollX + window.innerWidth / 2 - BUFFER);
   lbl.textContent = fmtY(cy); lbl.style.left = (vpL + vpW / 2) + 'px';
 }
 
 function mmPxToScrollX(mmX) {
   const W   = document.getElementById('mm-track').offsetWidth;
-  const vpW = (window.innerWidth / TOTAL_W) * W;
-  return Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth,
+  const vpW = (window.innerWidth / (TOTAL_W + BUFFER * 2)) * W;
+  return Math.max(0, Math.min(maxScroll(),
     ((mmX - vpW / 2) / W) * (TOTAL_W + BUFFER * 2)));
 }
 
 let mmDrag = false;
 
-document.getElementById('mm-track').addEventListener('mousedown', e => {
-  mmDrag = true; blocked = true;
-  document.getElementById('mm-track').classList.add('dragging');
-  const rect = e.currentTarget.getBoundingClientRect();
+// Pointer events, so dragging the minimap works with a mouse, a finger or a pen
+document.getElementById('mm-track').addEventListener('pointerdown', e => {
+  if (e.button > 0) return;
+  mmDrag = true; blocked = true; inertia = 0;
+  const track = e.currentTarget;
+  track.classList.add('dragging');
+  try { track.setPointerCapture(e.pointerId); } catch (err) {}
+  const rect = track.getBoundingClientRect();
   scrollX = mmPxToScrollX(e.clientX - rect.left);
   applyScroll(); e.preventDefault();
 });
-document.addEventListener('mousemove', e => {
+document.addEventListener('pointermove', e => {
   if (!mmDrag) return;
   const track = document.getElementById('mm-track');
   const rect  = track.getBoundingClientRect();
@@ -678,22 +780,24 @@ document.addEventListener('mousemove', e => {
   scrollX = mmPxToScrollX(mmX);
   applyScroll();
   const hl = document.getElementById('mm-hover');
-  hl.textContent = fmtY(x2y(scrollX + window.innerWidth / 2));
+  hl.textContent = fmtY(x2y(scrollX + window.innerWidth / 2 - BUFFER));
   hl.style.left = mmX + 'px'; hl.style.opacity = '1';
 });
-document.addEventListener('mouseup', () => {
+function endMinimapDrag() {
   if (mmDrag) {
-    mmDrag = false; blocked = false;
+    mmDrag = false; blocked = !!popupEv || searchOpen;
     document.getElementById('mm-track').classList.remove('dragging');
     document.getElementById('mm-hover').style.opacity = '0';
   }
-});
+}
+document.addEventListener('pointerup', endMinimapDrag);
+document.addEventListener('pointercancel', endMinimapDrag);
 document.getElementById('mm-track').addEventListener('mousemove', e => {
-  if (mmDrag) return;
+  if (mmDrag || touchMode) return;
   const rect = e.currentTarget.getBoundingClientRect();
   const mmX  = e.clientX - rect.left;
   const hl   = document.getElementById('mm-hover');
-  hl.textContent = fmtY(x2y(mmPxToScrollX(mmX) + window.innerWidth / 2));
+  hl.textContent = fmtY(x2y(mmPxToScrollX(mmX) + window.innerWidth / 2 - BUFFER));
   hl.style.left = mmX + 'px'; hl.style.opacity = '1';
 });
 document.getElementById('mm-track').addEventListener('mouseleave', () => {
@@ -707,7 +811,7 @@ document.getElementById('mm-track').addEventListener('click', e => {
 });
 
 function applyScroll() {
-  scrollX = Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth, scrollX));
+  scrollX = Math.max(0, Math.min(maxScroll(), scrollX));
   tlScroll.style.transform = 'translateX(-' + scrollX + 'px)';
   updateMMVP();
   updateEraNav();
@@ -718,7 +822,7 @@ function applyScroll() {
 // CURSOR SCROLL ENGINE
 // ===================================================================
 function getVel() {
-  if (blocked || mmDrag) return 0;
+  if (blocked || mmDrag || touchMode) return 0;
   const center = window.innerWidth / 2;
   const dz     = window.innerWidth * 0.12;
   const dist   = cursorX - center;
@@ -730,8 +834,15 @@ function getVel() {
 
 function tick() {
   scrollVel = getVel();
+  // Momentum after a swipe
+  if (inertia && !drag) {
+    scrollX += inertia;
+    inertia *= 0.94;
+    if (Math.abs(inertia) < 0.3 || scrollX <= 0 || scrollX >= maxScroll()) inertia = 0;
+    applyScroll();
+  }
   if (Math.abs(scrollVel) > 0.05) {
-    scrollX = Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth, scrollX + scrollVel));
+    scrollX = Math.max(0, Math.min(maxScroll(), scrollX + scrollVel));
     tlScroll.style.transform = 'translateX(-' + scrollX + 'px)';
     updateMMVP();
     updateEraNav();
@@ -742,11 +853,69 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
-document.addEventListener('mousemove', e => {
+// Only a real mouse steers the cursor scroll. Touch screens also send mouse
+// events after a tap, which used to set the timeline drifting.
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  // Some touch browsers send a stray zero-distance mouse move; a real mouse moves
+  if (touchMode && !e.movementX && !e.movementY) return;
+  setTouchMode(false);
   cursorX = e.clientX; cursorY = e.clientY;
   curEl.style.left   = cursorX + 'px'; curEl.style.top   = cursorY + 'px';
   curRing.style.left = cursorX + 'px'; curRing.style.top = cursorY + 'px';
 });
+let lastPointerDown = -Infinity;
+window.addEventListener('pointerdown', e => {
+  lastPointerDown = performance.now();
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') setTouchMode(true);
+}, true);
+
+// ===================================================================
+// TOUCH SWIPE
+// ===================================================================
+let drag = null;          // active one-finger pan
+let inertia = 0;          // px per frame, decays in tick()
+let suppressClick = false;
+
+tlWrap.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || drag) return;
+  inertia = 0;
+  drag = { id: e.pointerId, x0: e.clientX, s0: scrollX, lastX: e.clientX, lastT: e.timeStamp, v: 0, moved: false };
+});
+tlWrap.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x0;
+  if (!drag.moved) {
+    if (Math.abs(dx) < 8) return;
+    drag.moved = true;
+    try { tlWrap.setPointerCapture(e.pointerId); } catch (err) {}
+    hideArtTT();
+    if (popupEv) closePopup();
+  }
+  scrollX = drag.s0 - dx;
+  applyScroll();
+  const dt = e.timeStamp - drag.lastT;
+  if (dt > 0) drag.v = 0.7 * ((drag.lastX - e.clientX) / dt) + 0.3 * drag.v;
+  drag.lastX = e.clientX; drag.lastT = e.timeStamp;
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (drag.moved) {
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 60);
+    // Fling: keep going if the finger was still moving when it lifted
+    if (e.type === 'pointerup' && e.timeStamp - drag.lastT < 80 && !REDUCED_MOTION.matches) {
+      inertia = Math.max(-80, Math.min(80, drag.v * 16));
+    }
+  }
+  drag = null;
+}
+tlWrap.addEventListener('pointerup', endDrag);
+tlWrap.addEventListener('pointercancel', endDrag);
+// A swipe that ends on a card shouldn't also open it
+tlWrap.addEventListener('click', e => {
+  if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
+}, true);
 
 // ===================================================================
 // DEEP LINKS
@@ -864,6 +1033,12 @@ document.getElementById('popup-related').addEventListener('click', e => {
 
 async function showPopup(ev) {
   blocked = true;
+  inertia = 0;
+  if (!popupEv) {
+    const a = document.activeElement;
+    popupReturnFocus = a && a !== document.body && !document.getElementById('popup').contains(a) ? a : null;
+  }
+  popupEv = ev;
   history.replaceState(null, '', '#' + slugFor(ev));
   track('select_content', { content_type: 'typography_event', item_id: ev.name });
 
@@ -898,9 +1073,24 @@ async function showPopup(ev) {
     }
   }
 
-  const x    = y2x(ev.year) - scrollX;
-  const pw   = 480;
+  if (popupEv !== ev) return;   // another popup was opened while the font loaded
   const pop  = document.getElementById('popup');
+  pop.setAttribute('aria-hidden', 'false');
+  document.getElementById('popup-box').scrollTop = 0;
+
+  // Phones: a bottom sheet instead of a floating card
+  if (window.matchMedia(SHEET_MQ).matches) {
+    pop.classList.add('sheet');
+    pop.style.left = pop.style.top = pop.style.maxHeight = '';
+    pop.classList.add('on');
+    focusPopup();
+    return;
+  }
+  pop.classList.remove('sheet');
+
+  const item = navItems.find(n => n.ev === ev);
+  const x    = (item ? item.x : y2x(ev.year)) - scrollX;
+  const pw   = Math.min(480, window.innerWidth - 40);
   const left = Math.max(20, Math.min(x - pw / 2, window.innerWidth - pw - 20));
 
   const cardEls = tlScroll.querySelectorAll('.t-evt');
@@ -928,12 +1118,24 @@ async function showPopup(ev) {
   pop.style.top       = top + 'px';
   pop.style.maxHeight = (viewH - TIMELINE_TOP - margin * 2) + 'px';
   pop.classList.add('on');
+  focusPopup();
+}
+
+function focusPopup() {
+  document.getElementById('popup-x').focus({ preventScroll: true });
 }
 
 function closePopup() {
-  document.getElementById('popup').classList.remove('on');
-  history.replaceState(null, '', window.location.pathname);
-  blocked = false;
+  const pop = document.getElementById('popup');
+  if (!popupEv && !pop.classList.contains('on')) return;
+  pop.classList.remove('on');
+  pop.setAttribute('aria-hidden', 'true');
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  popupEv = null;
+  blocked = searchOpen;
+  const back = popupReturnFocus;
+  popupReturnFocus = null;
+  if (back && document.contains(back)) back.focus({ preventScroll: true });
 }
 
 // ===================================================================
@@ -946,41 +1148,176 @@ function showArtTT(mv) {
   const x1  = y2x(mv.start) - scrollX, x2 = y2x(mv.end) - scrollX;
   const mid = (x1 + x2) / 2, tw = 360;
   const tt  = document.getElementById('art-tt');
-  tt.style.left = Math.max(10, Math.min(mid - tw / 2, window.innerWidth - tw - 10)) + 'px';
+  const w   = Math.min(tw, window.innerWidth - 20);
+  tt.style.left = Math.max(10, Math.min(mid - w / 2, window.innerWidth - w - 10)) + 'px';
   tt.style.top  = (TIMELINE_TOP + 10) + 'px';
   tt.classList.add('on');
 }
 function hideArtTT() { document.getElementById('art-tt').classList.remove('on'); }
 
+// ===================================================================
+// KEYBOARD
+// ===================================================================
+function centerOn(x) {
+  inertia = 0;
+  scrollX = x - window.innerWidth / 2;
+  applyScroll();
+}
+
+// Move to the previous/next event card and focus it. With a popup open,
+// open that event's popup instead, so you can read through in order.
+function stepEvent(dir) {
+  if (!navItems.length) return;
+  let i;
+  const cur = popupEv ? navItems.findIndex(n => n.ev === popupEv)
+            : navItems.findIndex(n => n.el === document.activeElement);
+  if (cur !== -1) {
+    i = cur + dir;
+  } else {
+    const c = scrollX + window.innerWidth / 2;
+    if (dir > 0) i = navItems.findIndex(n => n.x > c + 2);
+    else { i = -1; navItems.forEach((n, k) => { if (n.x < c - 2) i = k; }); }
+  }
+  if (i < 0 || i >= navItems.length) return;
+  const item = navItems[i];
+  const reopen = !!popupEv;
+  if (reopen) { popupReturnFocus = null; closePopup(); }
+  centerOn(item.x);
+  item.el.focus({ preventScroll: true });
+  if (reopen) { popupReturnFocus = item.el; showPopup(item.ev); }
+  else announce((item.ev.dateLabel ? item.ev.dateLabel + ': ' : '') + item.ev.name);
+}
+
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closePopup(); closeSearch(); hideArtTT(); }
-  if (e.key === '/' && !blocked) { e.preventDefault(); openSearch(); }
+  if (e.key === 'Escape') { closePopup(); closeSearch(); hideArtTT(); return; }
+  if (searchOpen || e.altKey || e.ctrlKey || e.metaKey) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+  if (e.key === '/' && !blocked) { e.preventDefault(); openSearch(); return; }
+
+  const page = window.innerWidth * 0.8;
+  switch (e.key) {
+    case 'ArrowRight': e.preventDefault(); if (e.shiftKey) { closePopup(); scrollX += page; applyScroll(); } else stepEvent(1);  break;
+    case 'ArrowLeft':  e.preventDefault(); if (e.shiftKey) { closePopup(); scrollX -= page; applyScroll(); } else stepEvent(-1); break;
+    case 'PageDown':   e.preventDefault(); closePopup(); scrollX += page; applyScroll(); break;
+    case 'PageUp':     e.preventDefault(); closePopup(); scrollX -= page; applyScroll(); break;
+    case 'Home':       e.preventDefault(); closePopup(); scrollX = 0; applyScroll(); announce('Start of timeline, ' + fmtY(YEAR_START)); break;
+    case 'End':        e.preventDefault(); closePopup(); scrollX = maxScroll(); applyScroll(); announce('End of timeline, 2026 CE'); break;
+  }
 });
+
+// Tabbing onto a card that's off-screen: bring it into view. The browser
+// would otherwise scroll the overflow:hidden wrapper and break the layout.
+tlWrap.addEventListener('focusin', e => {
+  tlWrap.scrollLeft = 0; tlWrap.scrollTop = 0;
+  const el = e.target.closest('.t-evt, .art-mv');
+  if (!el || el.dataset.x === undefined) return;
+  if (performance.now() - lastPointerDown < 1000) return;   // clicked/tapped, not tabbed
+  const sx = Number(el.dataset.x) - scrollX;
+  if (sx < 60 || sx > window.innerWidth - 60) centerOn(Number(el.dataset.x));
+});
+tlWrap.addEventListener('scroll', () => { tlWrap.scrollLeft = 0; tlWrap.scrollTop = 0; });
+
 document.getElementById('tl-wrap').addEventListener('click', e => {
   if (!e.target.closest('.art-mv')) hideArtTT();
+  // Tapping empty timeline closes the popup
+  if (popupEv && !e.target.closest('.t-evt')) closePopup();
 });
-window.addEventListener('wheel', e => e.preventDefault(), { passive: false });
-window.addEventListener('resize', () => buildTimeline());
+
+// The vertical wheel stays disabled on the timeline (cursor position drives
+// scrolling), but panels with their own scrollbars still scroll, and a
+// sideways trackpad swipe pans the timeline.
+window.addEventListener('wheel', e => {
+  if (e.target.closest && e.target.closest('#popup-box, #search-results, #art-tt-box, #era-bar')) return;
+  e.preventDefault();
+  if (!blocked && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+    inertia = 0;
+    scrollX += e.deltaX;
+    applyScroll();
+  }
+}, { passive: false });
+
+// Rebuild on resize/rotation, keeping the same point in time centred.
+// While the on-screen keyboard is up for search, wait until search closes.
+let resizeTimer = null, pendingResize = false, lastW = window.innerWidth;
+function rebuildKeepingCenter() {
+  const center = scrollX + lastW / 2;
+  buildTimeline();
+  lastW = window.innerWidth;
+  scrollX = center - window.innerWidth / 2;
+  applyScroll();
+  if (popupEv) showPopup(popupEv);
+}
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (searchOpen && touchMode) { pendingResize = true; return; }
+    rebuildKeepingCenter();
+  }, 150);
+});
 
 // ===================================================================
 // SEARCH
 // ===================================================================
 let searchOpen = false;
 
+let searchReturnFocus = null;
+
 function openSearch() {
-  searchOpen = true; blocked = true;
-  document.getElementById('search-panel').classList.add('on');
+  if (popupEv) closePopup();
+  searchOpen = true; blocked = true; inertia = 0;
+  searchReturnFocus = document.activeElement;
+  const panel = document.getElementById('search-panel');
+  panel.classList.add('on');
+  panel.setAttribute('aria-hidden', 'false');
   document.getElementById('search-backdrop').classList.add('on');
-  setTimeout(() => document.getElementById('search-input').focus(), 80);
+  // Focus straight away (iOS only shows the keyboard for focus inside the tap)
+  document.getElementById('search-input').focus({ preventScroll: true });
 }
 
-function closeSearch() {
-  searchOpen = false; blocked = false;
-  document.getElementById('search-panel').classList.remove('on');
+function closeSearch(keepFocus) {
+  if (!searchOpen) return;
+  searchOpen = false; blocked = !!popupEv;
+  const panel = document.getElementById('search-panel');
+  panel.classList.remove('on');
+  panel.setAttribute('aria-hidden', 'true');
   document.getElementById('search-backdrop').classList.remove('on');
   document.getElementById('search-input').value = '';
+  document.getElementById('search-input').blur();
   document.getElementById('search-results').innerHTML = '';
+  if (!keepFocus && searchReturnFocus && document.contains(searchReturnFocus)) searchReturnFocus.focus({ preventScroll: true });
+  searchReturnFocus = null;
+  if (pendingResize) { pendingResize = false; setTimeout(rebuildKeepingCenter, 300); }
 }
+
+// Search result chosen: go there, and focus the event's card if it has one
+function searchGo(kind, id) {
+  closeSearch(true);
+  if (kind === 'typo') {
+    const item = navItems.find(n => n.ev.id === id);
+    if (item) { centerOn(item.x); item.el.focus({ preventScroll: true }); return; }
+    const ev = typoEvents.find(x => x.id === id);
+    if (ev) jumpTo(ev.year);
+  } else if (kind === 'hist') {
+    const ev = histEvents.find(x => x.id === id);
+    if (ev) jumpTo(ev.year);
+  } else {
+    const mv = artMovements.find(x => x.id === id);
+    if (mv) jumpTo(mv.start);
+  }
+}
+
+// Arrow keys move between the search box and results
+document.getElementById('search-panel').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const items = Array.from(document.querySelectorAll('#search-results .sr-item'));
+  if (!items.length) return;
+  e.preventDefault();
+  const i = items.indexOf(document.activeElement);
+  const n = e.key === 'ArrowDown' ? Math.min(i + 1, items.length - 1) : i - 1;
+  if (n < 0) document.getElementById('search-input').focus();
+  else items[n].focus();
+});
 
 function highlight(text, query) {
   if (!query || !text) return esc(text);
@@ -1020,42 +1357,43 @@ function runSearch(q) {
   if (typo.length) {
     html += '<div class="sr-group-label">Typography Events <span>' + typo.length + '</span></div>';
     typo.forEach(ev => {
-      html += '<div class="sr-item" onclick="jumpTo(' + Number(ev.year) + '); closeSearch();">'
-        + '<div class="sr-item-body">'
-        + '<div class="sr-item-name">' + highlight(ev.name, q) + '</div>'
-        + (ev.desc ? '<div class="sr-item-desc">' + highlight(ev.desc.slice(0, 100), q) + '&hellip;</div>' : '')
-        + '</div>'
-        + '<div class="sr-item-meta">' + highlight(ev.dateLabel, q) + '</div>'
-        + '</div>';
+      html += '<button type="button" class="sr-item" onclick="searchGo(\'typo\', ' + Number(ev.id) + ')">'
+        + '<span class="sr-item-body">'
+        + '<span class="sr-item-name">' + highlight(ev.name, q) + '</span>'
+        + (ev.desc ? '<span class="sr-item-desc">' + highlight(ev.desc.slice(0, 100), q) + '&hellip;</span>' : '')
+        + '</span>'
+        + '<span class="sr-item-meta">' + highlight(ev.dateLabel, q) + '</span>'
+        + '</button>';
     });
   }
   if (hist.length) {
     html += '<div class="sr-group-label">Historical Events <span>' + hist.length + '</span></div>';
     hist.forEach(ev => {
-      html += '<div class="sr-item" onclick="jumpTo(' + Number(ev.year) + '); closeSearch();">'
-        + '<div class="sr-item-body"><div class="sr-item-name">' + highlight(ev.name, q) + '</div></div>'
-        + '<div class="sr-item-meta">' + highlight(ev.dateLabel, q) + '</div>'
-        + '</div>';
+      html += '<button type="button" class="sr-item" onclick="searchGo(\'hist\', ' + Number(ev.id) + ')">'
+        + '<span class="sr-item-body"><span class="sr-item-name">' + highlight(ev.name, q) + '</span></span>'
+        + '<span class="sr-item-meta">' + highlight(ev.dateLabel, q) + '</span>'
+        + '</button>';
     });
   }
   if (art.length) {
     html += '<div class="sr-group-label">Art Movements <span>' + art.length + '</span></div>';
     art.forEach(mv => {
-      html += '<div class="sr-item" onclick="jumpTo(' + Number(mv.start) + '); closeSearch();">'
-        + '<div class="sr-item-body">'
-        + '<div class="sr-item-name">' + highlight(mv.name, q) + '</div>'
-        + (mv.desc ? '<div class="sr-item-desc">' + highlight(mv.desc.slice(0, 100), q) + '&hellip;</div>' : '')
-        + '</div>'
-        + '<div class="sr-item-meta">' + highlight(mv.datesLabel, q) + '</div>'
-        + '</div>';
+      html += '<button type="button" class="sr-item" onclick="searchGo(\'art\', ' + Number(mv.id) + ')">'
+        + '<span class="sr-item-body">'
+        + '<span class="sr-item-name">' + highlight(mv.name, q) + '</span>'
+        + (mv.desc ? '<span class="sr-item-desc">' + highlight(mv.desc.slice(0, 100), q) + '&hellip;</span>' : '')
+        + '</span>'
+        + '<span class="sr-item-meta">' + highlight(mv.datesLabel, q) + '</span>'
+        + '</button>';
     });
   }
   results.innerHTML = html;
 }
 
 function jumpTo(year) {
+  inertia = 0;
   const targetX = y2x(year) - window.innerWidth / 2;
-  scrollX = Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth, targetX));
+  scrollX = Math.max(0, Math.min(maxScroll(), targetX));
   tlScroll.style.transform = 'translateX(-' + scrollX + 'px)';
   updateMMVP();
   updateEraNav();
@@ -1101,6 +1439,7 @@ async function loadFromAPI() {
     console.warn('API unavailable:', err.message);
   }
   buildTimeline();
+  lastW = window.innerWidth;
   resolveHash();
 }
 
