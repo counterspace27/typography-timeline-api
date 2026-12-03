@@ -65,11 +65,12 @@ gtag('config', 'G-1TVQ0T42R7');
     <button id="popup-x" onclick="closePopup()">&#10005;</button>
     <div id="popup-date"></div>
     <div id="popup-title"></div>
+    <div id="popup-meta"></div>
     <img id="popup-img" src="" alt="">
     <div id="popup-desc"></div>
     <div class="popup-clear"></div>
     <div id="popup-specimen">
-      <span class="sp-pangram">The quick brown fox jumps over the lazy dog.</span>
+      <span class="sp-pangram" id="popup-pangram">The quick brown fox jumps over the lazy dog.</span>
     </div>
     <div id="popup-font-links">
       <span id="popup-font-name"></span>
@@ -78,6 +79,9 @@ gtag('config', 'G-1TVQ0T42R7');
         <a id="popup-af-link" href="#" target="_blank" rel="noopener">Adobe Fonts &#8599;</a>
       </div>
     </div>
+    <div id="popup-related" class="popup-section"></div>
+    <div id="popup-sources" class="popup-section"></div>
+    <div id="popup-credit"></div>
   </div>
 </div>
 
@@ -200,6 +204,7 @@ function safeUrl(u) {
 let typoEvents   = [];
 let histEvents   = [];
 let artMovements = [];
+let eventLinks   = [];
 
 // ===================================================================
 // STATE
@@ -310,7 +315,7 @@ function buildHistBar(bar) {
 function buildArtMovements(aboveH, rulerTop) {
   artMovements.forEach((mv, i) => {
     const x1 = y2x(mv.start), x2 = y2x(mv.end), w = x2 - x1;
-    const row = i % 3, topY = 28 + row * 28;
+    const row = Number.isInteger(mv.row) && mv.row >= 0 && mv.row <= 2 ? mv.row : i % 3, topY = 28 + row * 28;
     const el = document.createElement('div');
     el.className = 'art-mv';
     el.style.left   = x1 + 'px';
@@ -753,10 +758,13 @@ function slugify(name) {
     .replace(/^-|-$/g, '');
 }
 
+// Stored slug from the API, falling back to the name (old links keep working)
+function slugFor(ev) { return ev.slug || slugify(ev.name); }
+
 function resolveHash() {
-  const hash = window.location.hash.slice(1);
+  const hash = decodeURIComponent(window.location.hash.slice(1));
   if (!hash) return;
-  const match = typoEvents.find(ev => slugify(ev.name) === hash);
+  const match = typoEvents.find(ev => ev.slug === hash) || typoEvents.find(ev => slugify(ev.name) === hash);
   if (!match) return;
   jumpTo(match.year);
   setTimeout(() => showPopup(match), 80);
@@ -788,14 +796,81 @@ function adobeFontsUrl(fontName) {
   return 'https://fonts.adobe.com/fonts?query=' + encodeURIComponent(fontName);
 }
 
+const CATEGORY_LABELS = {
+  'writing system': 'Writing system', 'tool & technology': 'Tool & technology', 'typeface': 'Typeface',
+  'designer': 'Designer', 'foundry & business': 'Foundry & business', 'standard & format': 'Standard & format',
+  'publication': 'Publication',
+};
+const LINK_LABELS = {
+  influenced: ['Influenced', 'Influenced by'], revival_of: ['Revival of', 'Revived as'],
+  successor_of: ['Successor of', 'Succeeded by'], same_designer: ['Same designer', 'Same designer'],
+  related: ['Related', 'Related'],
+};
+
+function relatedFor(ev) {
+  return eventLinks
+    .filter(l => l.fromId === ev.id || l.toId === ev.id)
+    .map(l => {
+      const out = l.fromId === ev.id;
+      const other = typoEvents.find(e => e.id === (out ? l.toId : l.fromId));
+      const labels = LINK_LABELS[l.kind] || LINK_LABELS.related;
+      return other && { ev: other, label: out ? labels[0] : labels[1] };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.ev.year - b.ev.year);
+}
+
+function renderPopupMeta(ev) {
+  const meta = [ev.designer, ev.region, CATEGORY_LABELS[ev.category] || ev.category].filter(Boolean);
+  const metaEl = document.getElementById('popup-meta');
+  metaEl.textContent = meta.join(' \u00b7 ');
+  metaEl.style.display = meta.length ? '' : 'none';
+
+  const rel = relatedFor(ev);
+  const relEl = document.getElementById('popup-related');
+  relEl.innerHTML = rel.length
+    ? '<div class="popup-section-label">Related</div>' + rel.map(r =>
+        '<button class="popup-rel" data-id="' + Number(r.ev.id) + '">'
+        + '<span class="popup-rel-kind">' + esc(r.label) + '</span>'
+        + '<span class="popup-rel-name">' + esc(r.ev.name) + '</span>'
+        + '<span class="popup-rel-date">' + esc(r.ev.dateLabel) + '</span></button>').join('')
+    : '';
+  relEl.style.display = rel.length ? '' : 'none';
+
+  const src = (ev.sources || []).filter(x => safeUrl(x.url));
+  const srcEl = document.getElementById('popup-sources');
+  srcEl.innerHTML = src.length
+    ? '<div class="popup-section-label">Sources</div>' + src.map(x =>
+        '<a href="' + safeUrl(x.url) + '" target="_blank" rel="noopener">' + esc(x.title || x.url) + ' &#8599;</a>').join('')
+    : '';
+  srcEl.style.display = src.length ? '' : 'none';
+
+  const credit = document.getElementById('popup-credit');
+  credit.textContent = ev.img && ev.imgCredit ? 'Image: ' + ev.imgCredit : '';
+  credit.style.display = credit.textContent ? '' : 'none';
+}
+
+document.getElementById('popup-related').addEventListener('click', e => {
+  const btn = e.target.closest('.popup-rel');
+  if (!btn) return;
+  e.stopPropagation();
+  const target = typoEvents.find(x => x.id === Number(btn.dataset.id));
+  if (!target) return;
+  track('select_content', { content_type: 'related_event', item_id: target.name });
+  closePopup();
+  jumpTo(target.year);
+  setTimeout(() => showPopup(target), 80);
+});
+
 async function showPopup(ev) {
   blocked = true;
-  history.replaceState(null, '', '#' + slugify(ev.name));
+  history.replaceState(null, '', '#' + slugFor(ev));
   track('select_content', { content_type: 'typography_event', item_id: ev.name });
 
   document.getElementById('popup-date').textContent  = ev.dateLabel;
   document.getElementById('popup-title').textContent = ev.name;
   document.getElementById('popup-desc').textContent  = ev.desc || '';
+  renderPopupMeta(ev);
 
   const img = document.getElementById('popup-img');
   if (ev.img && ev.img.trim()) { img.src = ev.img; img.classList.remove('hidden'); }
@@ -814,7 +889,9 @@ async function showPopup(ev) {
     if (loaded) {
       specimenEl.style.display    = 'block';
       specimenEl.style.fontFamily = "'" + fontName + "', serif";
-      fontNameEl.textContent      = fontName;
+      document.getElementById('popup-pangram').textContent =
+        ev.specimenText || 'The quick brown fox jumps over the lazy dog.';
+      fontNameEl.textContent      = ev.fontIsProxy ? 'Closest free match: ' + fontName : fontName;
       fontLinkEl.style.display    = 'flex';
       document.getElementById('popup-gf-link').href = googleFontsUrl(fontName);
       document.getElementById('popup-af-link').href = adobeFontsUrl(fontName);
@@ -1007,9 +1084,18 @@ async function loadFromAPI() {
       fetch(API_URL + '/api/historical').then(r => r.json()),
       fetch(API_URL + '/api/movements').then(r => r.json()),
     ]);
-    typoEvents   = t.data.map(e => ({ id: e.id, year: e.year, dateLabel: e.dateLabel, name: e.name, desc: e.description, img: e.imageUrl || '', pos: e.position, fontName: e.fontName || '' }));
+    typoEvents   = t.data.map(e => ({ id: e.id, slug: e.slug || '', year: e.year, dateLabel: e.dateLabel, name: e.name,
+      desc: e.description, img: e.imageUrl || '', imgCredit: e.imageCredit || '', pos: e.position,
+      fontName: e.fontName || '', fontIsProxy: !!e.fontIsProxy, specimenText: e.specimenText || '',
+      category: e.category || '', script: e.script || '', region: e.region || '', designer: e.designer || '',
+      sources: Array.isArray(e.sources) ? e.sources : [] }));
     histEvents   = h.data.map(e => ({ id: e.id, year: e.year, dateLabel: e.dateLabel, name: e.name }));
-    artMovements = a.data.map(m => ({ id: m.id, start: m.startYear, end: m.endYear, startYear: m.startYear, endYear: m.endYear, datesLabel: m.datesLabel, name: m.name, desc: m.description }));
+    artMovements = a.data.map(m => ({ id: m.id, start: m.startYear, end: m.endYear, startYear: m.startYear, endYear: m.endYear, datesLabel: m.datesLabel, name: m.name, desc: m.description, row: m.row }));
+    // Related-event links are optional: the timeline still works if this call fails
+    try {
+      const l = await fetch(API_URL + '/api/links').then(r => r.json());
+      eventLinks = (l.data || []).map(x => ({ fromId: Number(x.fromId), toId: Number(x.toId), kind: x.kind }));
+    } catch (e) { eventLinks = []; }
     console.log('Loaded from API: ' + typoEvents.length + ' events, ' + histEvents.length + ' history, ' + artMovements.length + ' movements');
   } catch(err) {
     console.warn('API unavailable:', err.message);
