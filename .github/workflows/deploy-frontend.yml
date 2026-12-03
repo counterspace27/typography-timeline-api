@@ -81,10 +81,21 @@ jobs:
           fi
           # mirror -R uploads new and changed files only. No --delete, so nothing
           # else in the site folder on DreamHost is ever removed.
+          if [[ "$DH_PATH" =~ ^[[:space:]] || "$DH_PATH" =~ [[:space:]]$ ]]; then
+            echo "::error::DREAMHOST_PATH starts or ends with a space or line break. Re-enter it without one."
+            exit 1
+          fi
+          echo "DREAMHOST_PATH is ${#DH_PATH} characters long"
+          # cmd:fail-exit stops at the first failed command, so a wrong DREAMHOST_PATH
+          # fails here instead of mirror quietly creating a new folder somewhere else.
           lftp "${AUTH[@]}" "sftp://$DH_HOST" -e "
-            set net:max-retries 2; set net:timeout 30;
-            mirror -R --verbose --no-perms --exclude-glob .DS_Store frontend/ \"$DH_PATH\";
-            echo '--- Remote folder after upload:'; cls -l \"$DH_PATH/\";
+            set net:max-retries 2; set net:timeout 30; set cmd:fail-exit yes;
+            echo 'Login home folder:'; pwd;
+            cd \"$DH_PATH\";
+            echo 'Uploading into:'; pwd;
+            echo 'Before upload:'; cls -l;
+            mirror -R --verbose --no-perms --exclude-glob .DS_Store frontend/ .;
+            echo 'After upload:'; cls -l;
             bye"
 
       - name: Check the live site serves this version
