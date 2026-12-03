@@ -183,6 +183,17 @@ function x2y(px) {
 
 function fmtY(y) { return y <= 0 ? Math.abs(y) + ' BCE' : y + ' CE'; }
 
+// Escape text from the API before it goes into innerHTML
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+// Only allow http(s) and relative image URLs
+function safeUrl(u) {
+  u = String(u || '').trim();
+  return /^(https?:\/\/|\/|\.\/)/i.test(u) ? esc(u) : '';
+}
+
 // ===================================================================
 // DATA
 // ===================================================================
@@ -285,8 +296,8 @@ function buildHistBar(bar) {
     const x = y2x(ev.year);
     el.style.left = x + 'px';
     el.innerHTML  = '<div class="h-pill">'
-      + (ev.dateLabel ? '<span class="h-date" style="opacity:.6;margin-right:7px">' + ev.dateLabel + '</span>' : '')
-      + ev.name + '</div>';
+      + (ev.dateLabel ? '<span class="h-date" style="opacity:.6;margin-right:7px">' + esc(ev.dateLabel) + '</span>' : '')
+      + esc(ev.name) + '</div>';
     bar.appendChild(el);
     const half = el.offsetWidth / 2;
     let row = rights.findIndex(r => x - half >= r + 6);
@@ -306,7 +317,7 @@ function buildArtMovements(aboveH, rulerTop) {
     el.style.width  = w + 'px';
     el.style.top    = topY + 'px';
     el.style.height = (rulerTop - topY - 8) + 'px';
-    el.innerHTML    = '<span class="art-mv-label">' + mv.name + '</span>';
+    el.innerHTML    = '<span class="art-mv-label">' + esc(mv.name) + '</span>';
     el.addEventListener('click', e => {
       e.stopPropagation();
       const tt = document.getElementById('art-tt');
@@ -526,8 +537,8 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
     if (hasDesc) {
       el.className = 't-evt';
       el.innerHTML = '<div class="t-card">'
-        + '<div class="t-thumb">' + (hi ? '<img src="' + ev.img + '" alt="">' : '&#128220;') + '</div>'
-        + '<div><div class="t-date">' + ev.dateLabel + '</div><div class="t-name">' + ev.name + '</div></div>'
+        + '<div class="t-thumb">' + (hi && safeUrl(ev.img) ? '<img src="' + safeUrl(ev.img) + '" alt="">' : '&#128220;') + '</div>'
+        + '<div><div class="t-date">' + esc(ev.dateLabel) + '</div><div class="t-name">' + esc(ev.name) + '</div></div>'
         + '</div>';
 
       const topLine    = rulerTop;
@@ -565,8 +576,8 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
       el.addEventListener('click', () => showPopup(ev));
     } else {
       el.className = 't-info';
-      el.innerHTML = '<div class="t-info-date">' + ev.dateLabel + '</div>'
-        + '<div class="t-info-name">' + ev.name + '</div>';
+      el.innerHTML = '<div class="t-info-date">' + esc(ev.dateLabel) + '</div>'
+        + '<div class="t-info-name">' + esc(ev.name) + '</div>';
     }
 
     tlScroll.appendChild(el);
@@ -895,14 +906,14 @@ function closeSearch() {
 }
 
 function highlight(text, query) {
-  if (!query || !text) return text || '';
+  if (!query || !text) return esc(text);
   const lower  = text.toLowerCase();
   const lowerQ = query.toLowerCase();
   let result = '', i = 0;
   while (i < text.length) {
     const idx = lower.indexOf(lowerQ, i);
-    if (idx === -1) { result += text.slice(i); break; }
-    result += text.slice(i, idx) + '<mark>' + text.slice(idx, idx + query.length) + '</mark>';
+    if (idx === -1) { result += esc(text.slice(i)); break; }
+    result += esc(text.slice(i, idx)) + '<mark>' + esc(text.slice(idx, idx + query.length)) + '</mark>';
     i = idx + query.length;
   }
   return result;
@@ -924,7 +935,7 @@ function runSearch(q) {
   );
 
   if (typo.length + hist.length + art.length === 0) {
-    results.innerHTML = '<div class="sr-empty">No results for <em>"' + q + '"</em></div>';
+    results.innerHTML = '<div class="sr-empty">No results for <em>"' + esc(q) + '"</em></div>';
     return;
   }
 
@@ -932,7 +943,7 @@ function runSearch(q) {
   if (typo.length) {
     html += '<div class="sr-group-label">Typography Events <span>' + typo.length + '</span></div>';
     typo.forEach(ev => {
-      html += '<div class="sr-item" onclick="jumpTo(' + ev.year + '); closeSearch();">'
+      html += '<div class="sr-item" onclick="jumpTo(' + Number(ev.year) + '); closeSearch();">'
         + '<div class="sr-item-body">'
         + '<div class="sr-item-name">' + highlight(ev.name, q) + '</div>'
         + (ev.desc ? '<div class="sr-item-desc">' + highlight(ev.desc.slice(0, 100), q) + '&hellip;</div>' : '')
@@ -944,7 +955,7 @@ function runSearch(q) {
   if (hist.length) {
     html += '<div class="sr-group-label">Historical Events <span>' + hist.length + '</span></div>';
     hist.forEach(ev => {
-      html += '<div class="sr-item" onclick="jumpTo(' + ev.year + '); closeSearch();">'
+      html += '<div class="sr-item" onclick="jumpTo(' + Number(ev.year) + '); closeSearch();">'
         + '<div class="sr-item-body"><div class="sr-item-name">' + highlight(ev.name, q) + '</div></div>'
         + '<div class="sr-item-meta">' + highlight(ev.dateLabel, q) + '</div>'
         + '</div>';
@@ -953,7 +964,7 @@ function runSearch(q) {
   if (art.length) {
     html += '<div class="sr-group-label">Art Movements <span>' + art.length + '</span></div>';
     art.forEach(mv => {
-      html += '<div class="sr-item" onclick="jumpTo(' + mv.start + '); closeSearch();">'
+      html += '<div class="sr-item" onclick="jumpTo(' + Number(mv.start) + '); closeSearch();">'
         + '<div class="sr-item-body">'
         + '<div class="sr-item-name">' + highlight(mv.name, q) + '</div>'
         + (mv.desc ? '<div class="sr-item-desc">' + highlight(mv.desc.slice(0, 100), q) + '&hellip;</div>' : '')

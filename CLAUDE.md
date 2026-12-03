@@ -23,7 +23,11 @@ so `frontend/` doesn't affect the API deploy.
 - `README.md` is **stale** (still describes Prisma/local SQLite). `DEPLOY.md` is closer to reality.
 
 Vercel env vars (values live in Vercel, never commit them):
-`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `ALLOWED_ORIGIN`, `SEED_SECRET`.
+`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `ALLOWED_ORIGIN`, `SEED_SECRET`, `WRITE_API_KEY`.
+
+Writes (POST/PATCH/DELETE) require an `x-api-key` header equal to `WRITE_API_KEY`;
+if that env var is unset, writes stay open and a warning is logged. `/api/seed` is refused
+unless `SEED_SECRET` is set and sent as `x-seed-secret`.
 
 ### Endpoints
 
@@ -96,14 +100,14 @@ Behaviour:
 
 ## Known issues
 
-- Write endpoints (POST/PATCH/DELETE) have **no authentication** — CORS doesn't stop
-  non-browser clients. Anyone can edit or delete data with curl.
+- Write endpoints are only protected once `WRITE_API_KEY` is set in Vercel and the admin
+  sends it as `x-api-key`; until then anyone can edit or delete data with curl.
 - Admin credentials are hard-coded in the public admin repo's `middleware.js`. Both repos are public.
 - `timeline.css` still contains unused styles for the old built-in admin panel and login
   modal (`#admin-panel`, `#adm-*`, `#login-*`, `#admin-btn`); `index.html` no longer has them.
 - `--orange-bg` is referenced in CSS but never defined.
-- Event names/descriptions are inserted with `innerHTML` unescaped (cards, search results),
-  so data from the open write endpoints could inject HTML/script into the public page.
+- API text is escaped with `esc()` before any `innerHTML` in `frontend/index.html`;
+  keep using `esc()` / `safeUrl()` (or `textContent`) for any new markup built from data.
 
 ## Workflow
 
