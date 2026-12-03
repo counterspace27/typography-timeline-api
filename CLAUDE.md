@@ -76,8 +76,10 @@ Layout top→bottom: header (title, minimap, search) · era nav bar (fades when 
 art-movement bands (3 rows) · event rows above the ruler · ruler with date labels · event
 rows below · historical pills (2 rows) fixed to bottom.
 
-Constants: `YEAR_START=-15000`, `YEAR_END=2030`, `HEADER_H=96`, `ERA_BAR_H=32`,
-`RULER_H=24`, `HIST_H=64`, `BUFFER=600` (px at each end).
+Constants: `YEAR_START=-15000`, `YEAR_END=2030`, `RULER_H=24`, `BUFFER=600` (px at each end).
+`HEADER_H`, `ERA_BAR_H`, `HIST_H` are read by `readLayout()` from the CSS variables
+`--header-h`, `--era-h`, `--timeline-h` (desktop 96/32/64), so media queries in
+`timeline.css` drive them. `#tl-wrap` starts below the era bar.
 Rows per side are computed by `calcGlobalRowCount()` (3–8) from the densest scale zone;
 same-year events are spread horizontally; `position` maps to a preferred row/side.
 
@@ -97,14 +99,24 @@ Behaviour:
 - Minimap: white viewport box (8% fill), click/drag to navigate, orange dots = typography events.
 - Era nav: buttons jump to era start years; active era highlights as you scroll.
 - Deep links: opening a popup sets `#slug-of-event-name`; `resolveHash()` jumps + opens on load.
-- Mouse wheel is disabled (`preventDefault`); `Esc` closes popup/search/tooltip.
+- Vertical mouse wheel is disabled on the timeline; popup/search panels still scroll, and a
+  sideways trackpad swipe pans. `Esc` closes popup/search/tooltip.
+- Touch: one-finger swipe pans with momentum (`drag`/`inertia`); `body.touch-mode` hides
+  the custom cursor and turns off cursor-position scrolling. Minimap uses pointer events.
+- Responsive: ≤700px wide → two-row header, scrollable era bar, compact cards, popup as a
+  bottom sheet (`#popup.sheet`), search at the top. ≤560px tall (landscape phones) → no era
+  bar, no art-movement bands, text-only cards. Card sizes in `buildTypoEvents()` must match
+  the `.t-card` CSS for each breakpoint.
+- Keyboard: ←/→ move between event cards (and between popups when one is open),
+  Shift+←/→ or PageUp/PageDown a screen, Home/End, Enter/Space opens. Cards and art
+  movements are focusable `role="button"`; popup/search are dialogs that return focus;
+  `announce()` writes to the `#sr-status` live region.
 
 ## Roadmap
 
-- Keyboard arrow navigation between events
 - Fill `fontName` for key events (EB Garamond, Futura, Gill Sans…); add images; richer descriptions
 - Static JSON export/publish step to remove API latency
-- Done: era quick-nav, current-era indicator, deep links, analytics
+- Done: era quick-nav, current-era indicator, deep links, analytics, mobile/touch, keyboard nav
 
 ## Known issues
 
