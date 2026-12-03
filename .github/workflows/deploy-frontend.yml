@@ -34,7 +34,7 @@ jobs:
       DH_KNOWN_HOSTS: ${{ secrets.DREAMHOST_KNOWN_HOSTS }}
       SITE_URL: https://timeline.counterspace.us
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check secrets
         run: |
@@ -66,22 +66,23 @@ jobs:
           if [ -n "$DH_SSH_KEY" ]; then
             printf '%s\n' "$DH_SSH_KEY" > ~/.ssh/dreamhost_key
             chmod 600 ~/.ssh/dreamhost_key
+            # ssh picks the key up from its config, so lftp needs no custom connect-program.
+            printf 'Host %s\n  IdentityFile ~/.ssh/dreamhost_key\n  IdentitiesOnly yes\n' "$DH_HOST" > ~/.ssh/config
+            chmod 600 ~/.ssh/config
           fi
 
       - name: Upload frontend/ over SFTP
         run: |
           if [ -n "$DH_SSH_KEY" ]; then
-            CONNECT='set sftp:connect-program "ssh -a -x -i ~/.ssh/dreamhost_key -o BatchMode=yes";'
             AUTH=(-u "$DH_USER,")
           else
-            CONNECT='set sftp:connect-program "ssh -a -x -o BatchMode=no";'
             export LFTP_PASSWORD="$DH_PASSWORD"
             AUTH=(-u "$DH_USER" --env-password)
           fi
           # mirror -R uploads new and changed files only. No --delete, so nothing
           # else in the site folder on DreamHost is ever removed.
           lftp "${AUTH[@]}" "sftp://$DH_HOST" -e "
-            set net:max-retries 3; set net:timeout 30; $CONNECT
+            set net:max-retries 2; set net:timeout 30;
             mirror -R --verbose --no-perms --exclude-glob .DS_Store frontend/ \"$DH_PATH\";
             bye"
 
