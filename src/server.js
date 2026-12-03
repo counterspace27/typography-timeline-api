@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { createClient } from '@libsql/client'
+import { timingSafeEqual } from 'node:crypto'
 
 const app = express()
 const PORT = process.env.PORT || 3001
@@ -71,6 +72,36 @@ app.use(cors({
   credentials: true,
 }))
 app.use(express.json())
+
+// ── Write auth ───────────────────────────────────────────────────────
+// POST/PATCH/DELETE need an `x-api-key` header matching WRITE_API_KEY.
+// If WRITE_API_KEY isn't set yet, writes stay open (with a warning) so the
+// admin keeps working until the key is configured in Vercel and the admin.
+function keyMatches(given, expected) {
+  if (typeof given !== 'string' || !expected) return false
+  const a = Buffer.from(given), b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+let warnedOpenWrites = false
+function requireWriteKey(req, res, next) {
+  const expected = process.env.WRITE_API_KEY
+  if (!expected) {
+    if (!warnedOpenWrites) {
+      console.warn('WRITE_API_KEY is not set: write endpoints are open to anyone')
+      warnedOpenWrites = true
+    }
+    return next()
+  }
+  if (keyMatches(req.get('x-api-key'), expected)) return next()
+  res.status(401).json({ error: 'Unauthorized' })
+}
+
+app.use('/api', (req, res, next) =>
+  ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) && req.path !== '/seed'
+    ? requireWriteKey(req, res, next)
+    : next()
+)
 
 // ── Helpers ───────────────────────────────────────────────────────────
 function fmtY(y) { return y <= 0 ? `${Math.abs(y)} BCE` : `${y} CE` }
@@ -312,8 +343,8 @@ app.get('/api/export', async (req, res) => {
 // ── SEED (POST /api/seed — run once to populate Turso) ───────────────
 
 app.post('/api/seed', async (req, res) => {
-  // Simple auth check — set SEED_SECRET env var in Vercel
-  if (process.env.SEED_SECRET && req.headers['x-seed-secret'] !== process.env.SEED_SECRET) {
+  // Seeding wipes every table, so it is refused unless SEED_SECRET is set and matches
+  if (!keyMatches(req.get('x-seed-secret'), process.env.SEED_SECRET)) {
     return res.status(401).json({ error: 'Unauthorized' })
   }
   try {
