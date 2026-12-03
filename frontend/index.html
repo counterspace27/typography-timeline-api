@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Counterspace Typography Timeline</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Crimson+Pro:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="timeline.css">
+<!-- Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-1TVQ0T42R7"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-1TVQ0T42R7');
+</script>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<div id="header">
+  <div id="title">
+    Counterspace Typography Timeline
+    <span>15,000 BCE — 2026 CE</span>
+  </div>
+  <div id="mm-wrap">
+    <div id="mm-era">
+      <span>15000 BCE</span><span>8000 BCE</span><span>1 CE</span><span>1000 CE</span><span>2026</span>
+    </div>
+    <div id="mm-track">
+      <canvas id="mm-canvas"></canvas>
+      <div id="mm-vp"><div id="mm-label"></div></div>
+      <div id="mm-hover"></div>
+    </div>
+  </div>
+  <button id="search-btn" onclick="openSearch()">&#8981; Search</button>
+</div>
+
+<nav id="era-bar">
+  <button class="era-btn" data-year="-15000">Prehistoric</button>
+  <button class="era-btn" data-year="-3000">Antiquity</button>
+  <button class="era-btn" data-year="1000">Medieval</button>
+  <button class="era-btn" data-year="1400">Early Print</button>
+  <button class="era-btn" data-year="1500">Renaissance</button>
+  <button class="era-btn" data-year="1800">Industrial</button>
+  <button class="era-btn" data-year="1910">Modernism</button>
+  <button class="era-btn" data-year="1975">Digital</button>
+  <button class="era-btn" data-year="2010">Contemporary</button>
+</nav>
+
+<div id="zone-l"><div class="z-arr">&#8249;</div></div>
+<div id="zone-r"><div class="z-arr">&#8250;</div></div>
+
+<div id="tl-wrap">
+  <div id="tl-scroll">
+    <div id="ruler"></div>
+    <div id="hist-bar"></div>
+  </div>
+</div>
+
+<div id="popup">
+  <div id="popup-box">
+    <button id="popup-x" onclick="closePopup()">&#10005;</button>
+    <div id="popup-date"></div>
+    <div id="popup-title"></div>
+    <img id="popup-img" src="" alt="">
+    <div id="popup-desc"></div>
+    <div class="popup-clear"></div>
+    <div id="popup-specimen">
+      <span class="sp-pangram">The quick brown fox jumps over the lazy dog.</span>
+    </div>
+    <div id="popup-font-links">
+      <span id="popup-font-name"></span>
+      <div id="popup-font-btns">
+        <a id="popup-gf-link" href="#" target="_blank" rel="noopener">Google Fonts &#8599;</a>
+        <a id="popup-af-link" href="#" target="_blank" rel="noopener">Adobe Fonts &#8599;</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="art-tt">
+  <div id="art-tt-box">
+    <div id="att-dates"></div>
+    <div id="att-name"></div>
+    <div id="att-desc"></div>
+  </div>
+</div>
+
+<div id="search-panel">
+  <div id="search-bar">
+    <span id="search-icon">&#8981;</span>
+    <input id="search-input" type="text" placeholder="Search events, movements, history&hellip;" autocomplete="off" spellcheck="false">
+    <span id="search-shortcut">ESC to close</span>
+    <button id="search-close" onclick="closeSearch()">&#10005;</button>
+  </div>
+  <div id="search-results"></div>
+</div>
+<div id="search-backdrop" onclick="closeSearch()"></div>
+
+<script>
+// ===================================================================
+// CONFIG
+// ===================================================================
+const YEAR_START   = -15000;
+const YEAR_END     = 2030;
+const HEADER_H     = 96;
+const ERA_BAR_H    = 32;
+const TIMELINE_TOP = HEADER_H + ERA_BAR_H;
+const RULER_H      = 24;
+const HIST_H       = 64;
+
+// Analytics helper — does nothing if Google Analytics is blocked or unavailable
+function track(name, params) {
+  try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (e) {}
+}
+
+const ERAS = [
+  { label: 'Prehistoric', year: -15000 },
+  { label: 'Antiquity',   year: -3000  },
+  { label: 'Medieval',    year:  1000  },
+  { label: 'Early Print', year:  1400  },
+  { label: 'Renaissance', year:  1500  },
+  { label: 'Industrial',  year:  1800  },
+  { label: 'Modernism',   year:  1910  },
+  { label: 'Digital',     year:  1975  },
+  { label: 'Contemporary',year:  2010  },
+];
+
+const SCALE_ZONES = [
+  [-15000, -3000,  0.06],
+  [ -3000,  1000,  0.80],
+  [  1000,  1400,  0.60],
+  [  1400,  1500, 10.00],
+  [  1500,  1700, 16.00],
+  [  1700,  1800, 24.00],
+  [  1800,  1850, 40.00],
+  [  1850,  1900, 60.00],
+  [  1900,  1910, 80.00],
+  [  1910,  1960,100.00],
+  [  1960,  1975,100.00],
+  [  1975,  1990,140.00],
+  [  1990,  2010,160.00],
+  [  2010,  2030,130.00],
+];
+
+let ZONE_OFFSETS = [];
+let TOTAL_W = 0;
+const BUFFER = 600;
+
+function buildScale() {
+  ZONE_OFFSETS = [];
+  let cumPx = 0;
+  for (const zone of SCALE_ZONES) {
+    ZONE_OFFSETS.push(cumPx);
+    cumPx += (zone[1] - zone[0]) * zone[2];
+  }
+  TOTAL_W = Math.round(cumPx);
+}
+
+function y2x(year) {
+  for (let i = 0; i < SCALE_ZONES.length; i++) {
+    const [start, end, pxPerYr] = SCALE_ZONES[i];
+    if (year <= end || i === SCALE_ZONES.length - 1) {
+      const clampedYear = Math.max(start, Math.min(end, year));
+      return Math.round(BUFFER + ZONE_OFFSETS[i] + (clampedYear - start) * pxPerYr);
+    }
+  }
+  return BUFFER;
+}
+
+function x2y(px) {
+  for (let i = SCALE_ZONES.length - 1; i >= 0; i--) {
+    if (px >= ZONE_OFFSETS[i]) {
+      const [start, , pxPerYr] = SCALE_ZONES[i];
+      return Math.round(start + (px - ZONE_OFFSETS[i]) / pxPerYr);
+    }
+  }
+  return YEAR_START;
+}
+
+function fmtY(y) { return y <= 0 ? Math.abs(y) + ' BCE' : y + ' CE'; }
+
+// ===================================================================
+// DATA
+// ===================================================================
+let typoEvents   = [];
+let histEvents   = [];
+let artMovements = [];
+
+// ===================================================================
+// STATE
+// ===================================================================
+let scrollX   = 0;
+let cursorX   = window.innerWidth / 2;
+let cursorY   = window.innerHeight / 2;
+let blocked   = false;
+let scrollVel = 0;
+
+const tlScroll = document.getElementById('tl-scroll');
+const curEl    = document.getElementById('cursor');
+const curRing  = document.getElementById('cursor-ring');
+const eraBar   = document.getElementById('era-bar');
+
+let eraBarFadeTimer = null;
+function eraBarActivity() {
+  eraBar.classList.remove('idle');
+  clearTimeout(eraBarFadeTimer);
+  eraBarFadeTimer = setTimeout(() => eraBar.classList.add('idle'), 2000);
+}
+eraBar.addEventListener('mouseenter', () => {
+  eraBar.classList.remove('idle');
+  clearTimeout(eraBarFadeTimer);
+});
+eraBar.addEventListener('mouseleave', () => {
+  eraBarFadeTimer = setTimeout(() => eraBar.classList.add('idle'), 2000);
+});
+
+// ===================================================================
+// BUILD
+// ===================================================================
+function buildTimeline() {
+  buildScale();
+  tlScroll.querySelectorAll('.t-evt,.t-info,.art-mv,.connector,.ruler-dot').forEach(e => e.remove());
+  tlScroll.style.width = (TOTAL_W + BUFFER * 2) + 'px';
+
+  const totalH   = window.innerHeight - TIMELINE_TOP - HIST_H;
+  const rulerTop = Math.round(totalH / 2) - Math.round(RULER_H / 2);
+  const aboveH   = rulerTop;
+  const belowH   = totalH - rulerTop - RULER_H;
+
+  const ruler = document.getElementById('ruler');
+  ruler.style.top   = rulerTop + 'px';
+  ruler.style.width = (TOTAL_W + BUFFER * 2) + 'px';
+
+  const histBar = document.getElementById('hist-bar');
+  histBar.style.width = (TOTAL_W + BUFFER * 2) + 'px';
+
+  buildRuler(ruler);
+  buildHistBar(histBar);
+  buildArtMovements(aboveH, rulerTop);
+  buildTypoEvents(aboveH, belowH, rulerTop);
+  buildMinimap();
+  updateEraNav();
+}
+
+function buildRuler(ruler) {
+  ruler.innerHTML = '';
+  const zoneTicks = [
+    [-15000, -3000,  2000, 1000],
+    [ -3000,  1000,   500,  100],
+    [  1000,  1400,   200,   50],
+    [  1400,  1700,   100,   25],
+    [  1700,  1800,    50,   10],
+    [  1800,  1900,    25,    5],
+    [  1900,  1910,    10,    2],
+    [  1910,  1960,     5,    1],
+    [  1960,  2030,     5,    1],
+  ];
+  const MIN_LABEL_PX = 80;
+  let lastLabelX = -999;
+  zoneTicks.forEach(([zStart, zEnd, majStep]) => {
+    for (let y = Math.ceil(zStart / majStep) * majStep; y <= zEnd; y += majStep) {
+      const x = y2x(y);
+      if (x - lastLabelX < MIN_LABEL_PX) continue;
+      lastLabelX = x;
+      const mk = document.createElement('div');
+      mk.className = 'r-mark';
+      mk.style.left = x + 'px';
+      mk.innerHTML = '<span class="r-label">' + fmtY(y) + '</span>';
+      ruler.appendChild(mk);
+    }
+  });
+}
+
+function buildHistBar(bar) {
+  bar.innerHTML = '';
+  // Two rows; each pill takes the first row where it fits, so date + name don't collide
+  const rights = [-Infinity, -Infinity];
+  histEvents.slice().sort((a, b) => a.year - b.year).forEach(ev => {
+    const el = document.createElement('div');
+    el.className = 'h-evt';
+    const x = y2x(ev.year);
+    el.style.left = x + 'px';
+    el.innerHTML  = '<div class="h-pill">'
+      + (ev.dateLabel ? '<span class="h-date" style="opacity:.6;margin-right:7px">' + ev.dateLabel + '</span>' : '')
+      + ev.name + '</div>';
+    bar.appendChild(el);
+    const half = el.offsetWidth / 2;
+    let row = rights.findIndex(r => x - half >= r + 6);
+    if (row === -1) row = rights[0] <= rights[1] ? 0 : 1;
+    rights[row] = x + half;
+    el.style.top = (row === 0 ? 6 : 34) + 'px';
+  });
+}
+
+function buildArtMovements(aboveH, rulerTop) {
+  artMovements.forEach((mv, i) => {
+    const x1 = y2x(mv.start), x2 = y2x(mv.end), w = x2 - x1;
+    const row = i % 3, topY = 28 + row * 28;
+    const el = document.createElement('div');
+    el.className = 'art-mv';
+    el.style.left   = x1 + 'px';
+    el.style.width  = w + 'px';
+    el.style.top    = topY + 'px';
+    el.style.height = (rulerTop - topY - 8) + 'px';
+    el.innerHTML    = '<span class="art-mv-label">' + mv.name + '</span>';
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const tt = document.getElementById('art-tt');
+      if (tt.classList.contains('on') && tt.dataset.active === mv.name) {
+        hideArtTT();
+      } else {
+        showArtTT(mv);
+        tt.dataset.active = mv.name;
+      }
+    });
+    tlScroll.appendChild(el);
+  });
+}
+
+// ===================================================================
+// GLOBAL ROW COUNT — based on densest scale zone
+// ===================================================================
+function calcGlobalRowCount(sortedEvents, CARD_W, GAP) {
+  // For each scale zone, count how many events fall within it
+  // then estimate how many rows that zone needs: ceil(count / slotsPerZone)
+  // where slotsPerZone = zoneWidth / (CARD_W + GAP)
+  let maxRowsNeeded = 3; // minimum
+
+  SCALE_ZONES.forEach(([zStart, zEnd, pxPerYr]) => {
+    const zoneEvents = sortedEvents.filter(item =>
+      item.ev.year >= zStart && item.ev.year < zEnd
+    );
+    if (zoneEvents.length === 0) return;
+
+    const zoneWidthPx  = (zEnd - zStart) * pxPerYr;
+    const slotsPerSide = Math.max(1, Math.floor(zoneWidthPx / (CARD_W + GAP)));
+    // Events split above/below so each side handles ~half
+    const rowsNeeded   = Math.ceil((zoneEvents.length / 2) / slotsPerSide);
+    if (rowsNeeded > maxRowsNeeded) maxRowsNeeded = rowsNeeded;
+  });
+
+  // Clamp between 3 and 8 rows per side
+  return Math.min(8, Math.max(3, maxRowsNeeded));
+}
+
+function buildTypoEvents(aboveH, belowH, rulerTop) {
+  const CARD_H    = 72;
+  const CARD_W    = 215;
+  const CARD_HALF = CARD_W / 2;
+  const GAP       = 10;
+  const ART_H     = 90;
+
+  // Sort by x first so jitter and row assignment both work left-to-right
+  const sorted = typoEvents
+    .map((ev, i) => ({ ev, i, x: y2x(ev.year) }))
+    .sort((a, b) => a.x - b.x);
+
+  // ── SAME-YEAR JITTER ─────────────────────────────────────────────
+  const yearGroups = {};
+  sorted.forEach(item => {
+    const key = item.ev.year;
+    if (!yearGroups[key]) yearGroups[key] = [];
+    yearGroups[key].push(item);
+  });
+  Object.values(yearGroups).forEach(group => {
+    if (group.length < 2) return;
+    const spread = (CARD_W + GAP) * (group.length - 1);
+    group.forEach((item, idx) => {
+      item.x = item.x - spread / 2 + idx * (CARD_W + GAP);
+    });
+  });
+
+  // ── GLOBAL ROW COUNT ─────────────────────────────────────────────
+  const NUM_ROWS = calcGlobalRowCount(sorted, CARD_W, GAP);
+
+  // Build evenly-spaced row y-positions for above and below
+  const aboveAvail = aboveH - ART_H - CARD_H - 8;
+  const ABOVE_ROWS = Array.from({ length: NUM_ROWS }, (_, r) =>
+    ART_H + (aboveAvail / (NUM_ROWS - 1 || 1)) * r
+  );
+
+  const belowStart = rulerTop + RULER_H + 8;
+  const belowAvail = belowH - HIST_H - CARD_H - 16;
+  const BELOW_ROWS = Array.from({ length: NUM_ROWS }, (_, r) =>
+    belowStart + (belowAvail / (NUM_ROWS - 1 || 1)) * r
+  );
+
+  // Track rightmost card edge per lane, one array per side
+  const aboveRight = new Array(NUM_ROWS).fill(-Infinity);
+  const belowRight = new Array(NUM_ROWS).fill(-Infinity);
+
+  // ── ABOVE/BELOW BALANCE COUNTER ──────────────────────────────────
+  let aboveCount = 0;
+  let belowCount = 0;
+
+  const abovePosMap = {};
+  const belowPosMap = {};
+  for (let r = 0; r < NUM_ROWS; r++) {
+    // Spread position labels evenly across dynamic row count
+    const pos = ['top','upper','middle','lower','bottom'][Math.round(r / Math.max(NUM_ROWS - 1, 1) * 4)];
+    abovePosMap[pos] = abovePosMap[pos] ?? r;
+    belowPosMap[pos] = belowPosMap[pos] ?? r;
+  }
+  // Always ensure all 5 labels map to something sensible
+  ['top','upper','middle','lower','bottom'].forEach((p, pi) => {
+    if (abovePosMap[p] === undefined) abovePosMap[p] = Math.round(pi / 4 * (NUM_ROWS - 1));
+    if (belowPosMap[p] === undefined) belowPosMap[p] = Math.round(pi / 4 * (NUM_ROWS - 1));
+  });
+
+  function tryPlace(rights, preferred) {
+    const numRows = rights.length;
+    const order   = Array.from({ length: numRows }, (_, k) => (preferred + k) % numRows);
+    for (const r of order) {
+      if ((rights[r] === -Infinity) || (/* cardLeft */ 0 >= rights[r] + GAP)) {
+        return r; // placeholder — real check below
+      }
+    }
+    return -1;
+  }
+
+  sorted.forEach(({ ev, i, x }) => {
+    const hasDesc = ev.desc && ev.desc.trim().length > 0;
+    const hi      = ev.img && ev.img.trim();
+    const posVal  = ev.pos || 'middle';
+
+    const forceBelow = posVal === 'lower' || posVal === 'bottom';
+    const forceAbove = posVal === 'top'   || posVal === 'upper';
+
+    const cardLeft  = x - CARD_HALF;
+    const cardRight = x + CARD_HALF;
+
+    // Real placement function using actual cardLeft
+    function tryPlaceReal(rights, preferred) {
+      const numRows = rights.length;
+      const order   = Array.from({ length: numRows }, (_, k) => (preferred + k) % numRows);
+      for (const r of order) {
+        if (cardLeft >= rights[r] + GAP) return r;
+      }
+      return -1;
+    }
+
+    const abovePreferred = abovePosMap[posVal] ?? 0;
+    const belowPreferred = belowPosMap[posVal] ?? 0;
+
+    let row, goBelow;
+
+    if (forceBelow) {
+      row = tryPlaceReal(belowRight, belowPreferred);
+      if (row === -1) row = belowRight.indexOf(Math.min(...belowRight));
+      goBelow = true;
+    } else if (forceAbove) {
+      row = tryPlaceReal(aboveRight, abovePreferred);
+      if (row === -1) row = aboveRight.indexOf(Math.min(...aboveRight));
+      goBelow = false;
+    } else {
+      // ── BALANCE: send to whichever side has fewer cards ──────────
+      // If balanced, prefer above for even i, below for odd i (alternating)
+      const preferAbove = aboveCount <= belowCount;
+
+      if (preferAbove) {
+        row = tryPlaceReal(aboveRight, abovePreferred);
+        if (row !== -1) {
+          goBelow = false;
+        } else {
+          row = tryPlaceReal(belowRight, belowPreferred);
+          if (row !== -1) {
+            goBelow = true;
+          } else {
+            // Both full — pick least-occupied lane on less-crowded side
+            const aboveBest = aboveRight.indexOf(Math.min(...aboveRight));
+            const belowBest = belowRight.indexOf(Math.min(...belowRight));
+            if (aboveRight[aboveBest] <= belowRight[belowBest]) {
+              row = aboveBest; goBelow = false;
+            } else {
+              row = belowBest; goBelow = true;
+            }
+          }
+        }
+      } else {
+        row = tryPlaceReal(belowRight, belowPreferred);
+        if (row !== -1) {
+          goBelow = true;
+        } else {
+          row = tryPlaceReal(aboveRight, abovePreferred);
+          if (row !== -1) {
+            goBelow = false;
+          } else {
+            const aboveBest = aboveRight.indexOf(Math.min(...aboveRight));
+            const belowBest = belowRight.indexOf(Math.min(...belowRight));
+            if (belowRight[belowBest] <= aboveRight[aboveBest]) {
+              row = belowBest; goBelow = true;
+            } else {
+              row = aboveBest; goBelow = false;
+            }
+          }
+        }
+      }
+    }
+
+    // Claim lane and update balance counter
+    if (goBelow) { belowRight[row] = cardRight; belowCount++; }
+    else         { aboveRight[row] = cardRight; aboveCount++; }
+
+    const ROWS = goBelow ? BELOW_ROWS : ABOVE_ROWS;
+
+    // Nudge capped at 30% of row spacing — never reaches adjacent row
+    const rowSpacing = (goBelow ? belowAvail : aboveAvail) / (NUM_ROWS - 1 || 1);
+    const nudgeSeed  = ((ev.year * 2654435761) >>> 0) % 1000;
+    const nudge      = (nudgeSeed / 1000 - 0.5) * Math.min(rowSpacing * 0.3, 18);
+
+    let topY;
+    if (goBelow) {
+      topY = Math.min(Math.max(belowStart, ROWS[row] + nudge), belowStart + belowAvail);
+    } else {
+      topY = Math.min(Math.max(ART_H, ROWS[row] + nudge), aboveH - CARD_H - 4);
+    }
+
+    const el = document.createElement('div');
+    el.style.left = x + 'px';
+    el.style.top  = topY + 'px';
+
+    if (hasDesc) {
+      el.className = 't-evt';
+      el.innerHTML = '<div class="t-card">'
+        + '<div class="t-thumb">' + (hi ? '<img src="' + ev.img + '" alt="">' : '&#128220;') + '</div>'
+        + '<div><div class="t-date">' + ev.dateLabel + '</div><div class="t-name">' + ev.name + '</div></div>'
+        + '</div>';
+
+      const topLine    = rulerTop;
+      const bottomLine = rulerTop + RULER_H;
+
+      if (goBelow) {
+        const lineH = topY - bottomLine;
+        if (lineH > 4) {
+          const ln = document.createElement('div');
+          ln.className = 'connector';
+          ln.style.left = x + 'px'; ln.style.top = bottomLine + 'px'; ln.style.height = lineH + 'px';
+          tlScroll.appendChild(ln);
+        }
+        const dt = document.createElement('div');
+        dt.className = 'ruler-dot';
+        dt.style.left = x + 'px';
+        dt.style.top  = (bottomLine - 2) + 'px';
+        tlScroll.appendChild(dt);
+      } else {
+        const cardBottom = topY + CARD_H;
+        const lineH = topLine - cardBottom;
+        if (lineH > 4) {
+          const ln = document.createElement('div');
+          ln.className = 'connector';
+          ln.style.left = x + 'px'; ln.style.top = cardBottom + 'px'; ln.style.height = lineH + 'px';
+          tlScroll.appendChild(ln);
+        }
+        const dt = document.createElement('div');
+        dt.className = 'ruler-dot';
+        dt.style.left = x + 'px';
+        dt.style.top  = (topLine - 2) + 'px';
+        tlScroll.appendChild(dt);
+      }
+
+      el.addEventListener('click', () => showPopup(ev));
+    } else {
+      el.className = 't-info';
+      el.innerHTML = '<div class="t-info-date">' + ev.dateLabel + '</div>'
+        + '<div class="t-info-name">' + ev.name + '</div>';
+    }
+
+    tlScroll.appendChild(el);
+  });
+}
+
+// ===================================================================
+// ERA NAV
+// ===================================================================
+function updateEraNav() {
+  const centerYear = x2y(scrollX + window.innerWidth / 2 - BUFFER);
+  let activeIdx = 0;
+  for (let i = 0; i < ERAS.length; i++) {
+    if (centerYear >= ERAS[i].year) activeIdx = i;
+  }
+  document.querySelectorAll('.era-btn').forEach((btn, i) => {
+    btn.classList.toggle('era-active', i === activeIdx);
+  });
+}
+
+document.getElementById('era-bar').addEventListener('click', e => {
+  const btn = e.target.closest('.era-btn');
+  if (!btn) return;
+  jumpTo(parseInt(btn.dataset.year, 10));
+  track('select_content', { content_type: 'era', item_id: btn.textContent.trim() });
+});
+
+// ===================================================================
+// MINIMAP
+// ===================================================================
+function buildMinimap() {
+  const track  = document.getElementById('mm-track');
+  const canvas = document.getElementById('mm-canvas');
+  const W = track.offsetWidth, H = track.offsetHeight;
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const xs = W / TOTAL_W;
+
+  artMovements.forEach(mv => {
+    const mx = y2x(mv.start) * xs;
+    const mw = (y2x(mv.end) - y2x(mv.start)) * xs;
+    ctx.fillStyle = 'rgba(232,128,26,0.1)';
+    ctx.fillRect(mx, 0, mw, H);
+  });
+  typoEvents.forEach(ev => {
+    const mx = y2x(ev.year) * xs;
+    ctx.fillStyle = 'rgba(232,128,26,0.8)';
+    ctx.fillRect(Math.round(mx), 3, 2, H - 6);
+  });
+  histEvents.forEach(ev => {
+    const mx = y2x(ev.year) * xs;
+    ctx.fillStyle = 'rgba(150,140,120,0.35)';
+    ctx.fillRect(Math.round(mx), H - 5, 1, 5);
+  });
+  updateMMVP();
+}
+
+function updateMMVP() {
+  const track = document.getElementById('mm-track');
+  const vp    = document.getElementById('mm-vp');
+  const lbl   = document.getElementById('mm-label');
+  const W     = track.offsetWidth;
+  const vpW   = Math.max(4, (window.innerWidth / (TOTAL_W + BUFFER * 2)) * W);
+  const vpL   = Math.min((scrollX / (TOTAL_W + BUFFER * 2)) * W, W - vpW);
+  vp.style.left = vpL + 'px'; vp.style.width = vpW + 'px';
+  const cy = x2y(scrollX + window.innerWidth / 2);
+  lbl.textContent = fmtY(cy); lbl.style.left = (vpL + vpW / 2) + 'px';
+}
+
+function mmPxToScrollX(mmX) {
+  const W   = document.getElementById('mm-track').offsetWidth;
+  const vpW = (window.innerWidth / TOTAL_W) * W;
+  return Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth,
+    ((mmX - vpW / 2) / W) * (TOTAL_W + BUFFER * 2)));
+}
+
+let mmDrag = false;
+
+document.getElementById('mm-track').addEventListener('mousedown', e => {
+  mmDrag = true; blocked = true;
+  document.getElementById('mm-track').classList.add('dragging');
+  const rect = e.currentTarget.getBoundingClientRect();
+  scrollX = mmPxToScrollX(e.clientX - rect.left);
+  applyScroll(); e.preventDefault();
+});
+document.addEventListener('mousemove', e => {
+  if (!mmDrag) return;
+  const track = document.getElementById('mm-track');
+  const rect  = track.getBoundingClientRect();
+  const mmX   = Math.max(0, Math.min(track.offsetWidth, e.clientX - rect.left));
+  scrollX = mmPxToScrollX(mmX);
+  applyScroll();
+  const hl = document.getElementById('mm-hover');
+  hl.textContent = fmtY(x2y(scrollX + window.innerWidth / 2));
+  hl.style.left = mmX + 'px'; hl.style.opacity = '1';
+});
+document.addEventListener('mouseup', () => {
+  if (mmDrag) {
+    mmDrag = false; blocked = false;
+    document.getElementById('mm-track').classList.remove('dragging');
+    document.getElementById('mm-hover').style.opacity = '0';
+  }
+});
+document.getElementById('mm-track').addEventListener('mousemove', e => {
+  if (mmDrag) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const mmX  = e.clientX - rect.left;
+  const hl   = document.getElementById('mm-hover');
+  hl.textContent = fmtY(x2y(mmPxToScrollX(mmX) + window.innerWidth / 2));
+  hl.style.left = mmX + 'px'; hl.style.opacity = '1';
+});
+document.getElementById('mm-track').addEventListener('mouseleave', () => {
+  if (!mmDrag) document.getElementById('mm-hover').style.opacity = '0';
+});
+document.getElementById('mm-track').addEventListener('click', e => {
+  if (mmDrag) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  scrollX = mmPxToScrollX(e.clientX - rect.left);
+  applyScroll();
+});
+
+function applyScroll() {
+  scrollX = Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth, scrollX));
+  tlScroll.style.transform = 'translateX(-' + scrollX + 'px)';
+  updateMMVP();
+  updateEraNav();
+  eraBarActivity();
+}
+
+// ===================================================================
+// CURSOR SCROLL ENGINE
+// ===================================================================
+function getVel() {
+  if (blocked || mmDrag) return 0;
+  const center = window.innerWidth / 2;
+  const dz     = window.innerWidth * 0.12;
+  const dist   = cursorX - center;
+  const abs    = Math.abs(dist);
+  if (abs < dz) return 0;
+  const edge = window.innerWidth / 2 - dz;
+  return Math.sign(dist) * Math.pow((abs - dz) / edge, 1.7) * 26;
+}
+
+function tick() {
+  scrollVel = getVel();
+  if (Math.abs(scrollVel) > 0.05) {
+    scrollX = Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth, scrollX + scrollVel));
+    tlScroll.style.transform = 'translateX(-' + scrollX + 'px)';
+    updateMMVP();
+    updateEraNav();
+    eraBarActivity();
+    document.querySelector('#zone-l .z-arr').style.opacity = scrollVel < -1 ? Math.min(1, Math.abs(scrollVel) / 20) : 0;
+    document.querySelector('#zone-r .z-arr').style.opacity = scrollVel >  1 ? Math.min(1, scrollVel / 20)          : 0;
+  }
+  requestAnimationFrame(tick);
+}
+
+document.addEventListener('mousemove', e => {
+  cursorX = e.clientX; cursorY = e.clientY;
+  curEl.style.left   = cursorX + 'px'; curEl.style.top   = cursorY + 'px';
+  curRing.style.left = cursorX + 'px'; curRing.style.top = cursorY + 'px';
+});
+
+// ===================================================================
+// DEEP LINKS
+// ===================================================================
+function slugify(name) {
+  return name.toLowerCase()
+    .replace(/['']/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function resolveHash() {
+  const hash = window.location.hash.slice(1);
+  if (!hash) return;
+  const match = typoEvents.find(ev => slugify(ev.name) === hash);
+  if (!match) return;
+  jumpTo(match.year);
+  setTimeout(() => showPopup(match), 80);
+}
+
+// ===================================================================
+// POPUP
+// ===================================================================
+const loadedFonts = new Set();
+
+async function loadGoogleFont(fontName) {
+  if (!fontName || loadedFonts.has(fontName)) return !!fontName;
+  const encoded = encodeURIComponent(fontName);
+  const url = 'https://fonts.googleapis.com/css2?family=' + encoded + ':ital,wght@0,400;0,700;1,400&display=swap';
+  try {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet'; link.href = url;
+    document.head.appendChild(link);
+    await document.fonts.ready;
+    loadedFonts.add(fontName);
+    return true;
+  } catch { return false; }
+}
+
+function googleFontsUrl(fontName) {
+  return 'https://fonts.google.com/specimen/' + encodeURIComponent(fontName.replace(/ /g, '+'));
+}
+function adobeFontsUrl(fontName) {
+  return 'https://fonts.adobe.com/fonts?query=' + encodeURIComponent(fontName);
+}
+
+async function showPopup(ev) {
+  blocked = true;
+  history.replaceState(null, '', '#' + slugify(ev.name));
+  track('select_content', { content_type: 'typography_event', item_id: ev.name });
+
+  document.getElementById('popup-date').textContent  = ev.dateLabel;
+  document.getElementById('popup-title').textContent = ev.name;
+  document.getElementById('popup-desc').textContent  = ev.desc || '';
+
+  const img = document.getElementById('popup-img');
+  if (ev.img && ev.img.trim()) { img.src = ev.img; img.classList.remove('hidden'); }
+  else img.classList.add('hidden');
+
+  const fontName   = ev.fontName && ev.fontName.trim() ? ev.fontName.trim() : null;
+  const specimenEl = document.getElementById('popup-specimen');
+  const fontLinkEl = document.getElementById('popup-font-links');
+  const fontNameEl = document.getElementById('popup-font-name');
+
+  specimenEl.style.display = 'none';
+  fontLinkEl.style.display = 'none';
+
+  if (fontName) {
+    const loaded = await loadGoogleFont(fontName);
+    if (loaded) {
+      specimenEl.style.display    = 'block';
+      specimenEl.style.fontFamily = "'" + fontName + "', serif";
+      fontNameEl.textContent      = fontName;
+      fontLinkEl.style.display    = 'flex';
+      document.getElementById('popup-gf-link').href = googleFontsUrl(fontName);
+      document.getElementById('popup-af-link').href = adobeFontsUrl(fontName);
+    }
+  }
+
+  const x    = y2x(ev.year) - scrollX;
+  const pw   = 480;
+  const pop  = document.getElementById('popup');
+  const left = Math.max(20, Math.min(x - pw / 2, window.innerWidth - pw - 20));
+
+  const cardEls = tlScroll.querySelectorAll('.t-evt');
+  let cardTop = window.innerHeight / 2;
+  cardEls.forEach(el => {
+    const rect = el.getBoundingClientRect();
+    if (Math.abs(rect.left + rect.width / 2 - x) < 20) cardTop = rect.top;
+  });
+
+  const margin = 16;
+  const viewH  = window.innerHeight;
+
+  pop.style.visibility = 'hidden';
+  pop.style.top = '-9999px';
+  pop.classList.add('on');
+  const popupH = Math.min(pop.offsetHeight, viewH * 0.82);
+  pop.classList.remove('on');
+  pop.style.visibility = '';
+
+  let top = cardTop + 74;
+  if (top + popupH > viewH - margin) top = cardTop - popupH - 12;
+  top = Math.max(TIMELINE_TOP + margin, Math.min(top, viewH - popupH - margin));
+
+  pop.style.left      = left + 'px';
+  pop.style.top       = top + 'px';
+  pop.style.maxHeight = (viewH - TIMELINE_TOP - margin * 2) + 'px';
+  pop.classList.add('on');
+}
+
+function closePopup() {
+  document.getElementById('popup').classList.remove('on');
+  history.replaceState(null, '', window.location.pathname);
+  blocked = false;
+}
+
+// ===================================================================
+// ART TOOLTIP
+// ===================================================================
+function showArtTT(mv) {
+  document.getElementById('att-dates').textContent = mv.datesLabel;
+  document.getElementById('att-name').textContent  = mv.name;
+  document.getElementById('att-desc').textContent  = mv.desc;
+  const x1  = y2x(mv.start) - scrollX, x2 = y2x(mv.end) - scrollX;
+  const mid = (x1 + x2) / 2, tw = 360;
+  const tt  = document.getElementById('art-tt');
+  tt.style.left = Math.max(10, Math.min(mid - tw / 2, window.innerWidth - tw - 10)) + 'px';
+  tt.style.top  = (TIMELINE_TOP + 10) + 'px';
+  tt.classList.add('on');
+}
+function hideArtTT() { document.getElementById('art-tt').classList.remove('on'); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closePopup(); closeSearch(); hideArtTT(); }
+  if (e.key === '/' && !blocked) { e.preventDefault(); openSearch(); }
+});
+document.getElementById('tl-wrap').addEventListener('click', e => {
+  if (!e.target.closest('.art-mv')) hideArtTT();
+});
+window.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+window.addEventListener('resize', () => buildTimeline());
+
+// ===================================================================
+// SEARCH
+// ===================================================================
+let searchOpen = false;
+
+function openSearch() {
+  searchOpen = true; blocked = true;
+  document.getElementById('search-panel').classList.add('on');
+  document.getElementById('search-backdrop').classList.add('on');
+  setTimeout(() => document.getElementById('search-input').focus(), 80);
+}
+
+function closeSearch() {
+  searchOpen = false; blocked = false;
+  document.getElementById('search-panel').classList.remove('on');
+  document.getElementById('search-backdrop').classList.remove('on');
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-results').innerHTML = '';
+}
+
+function highlight(text, query) {
+  if (!query || !text) return text || '';
+  const lower  = text.toLowerCase();
+  const lowerQ = query.toLowerCase();
+  let result = '', i = 0;
+  while (i < text.length) {
+    const idx = lower.indexOf(lowerQ, i);
+    if (idx === -1) { result += text.slice(i); break; }
+    result += text.slice(i, idx) + '<mark>' + text.slice(idx, idx + query.length) + '</mark>';
+    i = idx + query.length;
+  }
+  return result;
+}
+
+function runSearch(q) {
+  const results = document.getElementById('search-results');
+  if (!q || q.length < 2) { results.innerHTML = ''; return; }
+  const term = q.toLowerCase();
+
+  const typo = typoEvents.filter(e =>
+    [e.name, e.dateLabel, e.desc].some(f => f && f.toLowerCase().includes(term))
+  );
+  const hist = histEvents.filter(e =>
+    [e.name, e.dateLabel].some(f => f && f.toLowerCase().includes(term))
+  );
+  const art = artMovements.filter(m =>
+    [m.name, m.datesLabel, m.desc].some(f => f && f.toLowerCase().includes(term))
+  );
+
+  if (typo.length + hist.length + art.length === 0) {
+    results.innerHTML = '<div class="sr-empty">No results for <em>"' + q + '"</em></div>';
+    return;
+  }
+
+  let html = '';
+  if (typo.length) {
+    html += '<div class="sr-group-label">Typography Events <span>' + typo.length + '</span></div>';
+    typo.forEach(ev => {
+      html += '<div class="sr-item" onclick="jumpTo(' + ev.year + '); closeSearch();">'
+        + '<div class="sr-item-body">'
+        + '<div class="sr-item-name">' + highlight(ev.name, q) + '</div>'
+        + (ev.desc ? '<div class="sr-item-desc">' + highlight(ev.desc.slice(0, 100), q) + '&hellip;</div>' : '')
+        + '</div>'
+        + '<div class="sr-item-meta">' + highlight(ev.dateLabel, q) + '</div>'
+        + '</div>';
+    });
+  }
+  if (hist.length) {
+    html += '<div class="sr-group-label">Historical Events <span>' + hist.length + '</span></div>';
+    hist.forEach(ev => {
+      html += '<div class="sr-item" onclick="jumpTo(' + ev.year + '); closeSearch();">'
+        + '<div class="sr-item-body"><div class="sr-item-name">' + highlight(ev.name, q) + '</div></div>'
+        + '<div class="sr-item-meta">' + highlight(ev.dateLabel, q) + '</div>'
+        + '</div>';
+    });
+  }
+  if (art.length) {
+    html += '<div class="sr-group-label">Art Movements <span>' + art.length + '</span></div>';
+    art.forEach(mv => {
+      html += '<div class="sr-item" onclick="jumpTo(' + mv.start + '); closeSearch();">'
+        + '<div class="sr-item-body">'
+        + '<div class="sr-item-name">' + highlight(mv.name, q) + '</div>'
+        + (mv.desc ? '<div class="sr-item-desc">' + highlight(mv.desc.slice(0, 100), q) + '&hellip;</div>' : '')
+        + '</div>'
+        + '<div class="sr-item-meta">' + highlight(mv.datesLabel, q) + '</div>'
+        + '</div>';
+    });
+  }
+  results.innerHTML = html;
+}
+
+function jumpTo(year) {
+  const targetX = y2x(year) - window.innerWidth / 2;
+  scrollX = Math.max(0, Math.min(TOTAL_W + BUFFER * 2 - window.innerWidth, targetX));
+  tlScroll.style.transform = 'translateX(-' + scrollX + 'px)';
+  updateMMVP();
+  updateEraNav();
+  eraBarActivity();
+}
+
+let searchTrackTimer = null;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'search-input') return;
+  const q = e.target.value.trim();
+  runSearch(q);
+  // Record the search once typing pauses, not on every keystroke
+  clearTimeout(searchTrackTimer);
+  if (q.length >= 3) searchTrackTimer = setTimeout(() => track('search', { search_term: q }), 1200);
+});
+
+// ===================================================================
+// LIVE DATA + INIT
+// ===================================================================
+const API_URL = 'https://typography-timeline-api.vercel.app';
+
+async function loadFromAPI() {
+  try {
+    const [t, h, a] = await Promise.all([
+      fetch(API_URL + '/api/typography').then(r => r.json()),
+      fetch(API_URL + '/api/historical').then(r => r.json()),
+      fetch(API_URL + '/api/movements').then(r => r.json()),
+    ]);
+    typoEvents   = t.data.map(e => ({ id: e.id, year: e.year, dateLabel: e.dateLabel, name: e.name, desc: e.description, img: e.imageUrl || '', pos: e.position, fontName: e.fontName || '' }));
+    histEvents   = h.data.map(e => ({ id: e.id, year: e.year, dateLabel: e.dateLabel, name: e.name }));
+    artMovements = a.data.map(m => ({ id: m.id, start: m.startYear, end: m.endYear, startYear: m.startYear, endYear: m.endYear, datesLabel: m.datesLabel, name: m.name, desc: m.description }));
+    console.log('Loaded from API: ' + typoEvents.length + ' events, ' + histEvents.length + ' history, ' + artMovements.length + ' movements');
+  } catch(err) {
+    console.warn('API unavailable:', err.message);
+  }
+  buildTimeline();
+  resolveHash();
+}
+
+loadFromAPI();
+tick();
+</script>
+</body>
+</html>
