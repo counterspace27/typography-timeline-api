@@ -81,17 +81,19 @@ jobs:
           fi
           # mirror -R uploads new and changed files only. No --delete, so nothing
           # else in the site folder on DreamHost is ever removed.
-          if [[ "$DH_PATH" =~ ^[[:space:]] || "$DH_PATH" =~ [[:space:]]$ ]]; then
-            echo "::error::DREAMHOST_PATH starts or ends with a space or line break. Re-enter it without one."
+          if [[ "$DH_PATH" =~ [[:space:]\"\'] ]]; then
+            echo "::error::DREAMHOST_PATH contains a space, line break or quote. Re-enter it as a bare path like /home/<user>/timeline.counterspace.us"
             exit 1
           fi
           echo "DREAMHOST_PATH is ${#DH_PATH} characters long"
+          # The path is passed unquoted on purpose: lftp kept literal quote characters
+          # in quoted -e arguments, which sent uploads to a folder named "\"/home/...\"".
           # cmd:fail-exit stops at the first failed command, so a wrong DREAMHOST_PATH
           # fails here instead of mirror quietly creating a new folder somewhere else.
           lftp "${AUTH[@]}" "sftp://$DH_HOST" -e "
             set net:max-retries 2; set net:timeout 30; set cmd:fail-exit yes;
             echo 'Login home folder:'; pwd;
-            cd \"$DH_PATH\";
+            cd $DH_PATH;
             echo 'Uploading into:'; pwd;
             echo 'Before upload:'; cls -l;
             mirror -R --verbose --no-perms --exclude-glob .DS_Store frontend/ .;
