@@ -8,11 +8,12 @@ This repo is the **API**. The whole system is three pieces:
 | Piece | Where the code lives | Deploys to |
 |---|---|---|
 | API (this repo) — Node/Express + Turso | `counterspace27/typography-timeline-api` | Vercel → `typography-timeline-api.vercel.app` (auto on push to `main`) |
-| Public timeline — single `index.html` + `timeline.css`, includes a built-in admin panel | **Not in git yet** (only on DreamHost) | DreamHost file manager → `timeline.counterspace.us/` |
-| Standalone React admin (Vite) | `counterspace27/-typography-timeline-admin` | Vercel, behind Basic Auth (`middleware.js`) |
+| Public timeline — `frontend/index.html` + `frontend/timeline.css` | `frontend/` in this repo | **Manual upload** via DreamHost file manager → `timeline.counterspace.us/` (not deployed by Vercel) |
+| Standalone React admin (Vite) — the only admin UI | `counterspace27/-typography-timeline-admin` | Vercel, behind Basic Auth (`middleware.js`) |
 
-If you need to change the timeline frontend, ask the user for the current `index.html` /
-`timeline.css` — don't reconstruct them.
+`frontend/` is the source of truth for the timeline. After a frontend change is merged, remind
+the user to upload both files to DreamHost. Vercel's `vercel.json` only builds `api/index.js`,
+so `frontend/` doesn't affect the API deploy.
 
 ## API
 
@@ -52,14 +53,21 @@ ArtMovement(id, startYear, endYear, datesLabel, name, description, createdAt, up
 ```
 Schema changes: run the migration in the Turso SQL console, then update `server.js`.
 
-## Frontend reference (index.html, on DreamHost)
+## Frontend (`frontend/`)
 
-Layout top→bottom: header (title, minimap, search, admin) · art-movement bands (~3 rows) ·
-5 event rows above the ruler · ruler with date labels · 5 event rows below · historical pills
-fixed to bottom.
+Plain HTML/CSS/JS, no build step. All JS is inline in `index.html`. Fonts: Bebas Neue,
+DM Mono, Crimson Pro (Google Fonts). Google Analytics `G-1TVQ0T42R7` via a `track()` helper.
+Data loads from the API on page load (`loadFromAPI()`), mapping API fields to short names
+(`description→desc`, `imageUrl→img`, `position→pos`, `startYear→start`, `endYear→end`).
 
-Constants: `YEAR_START=-15000`, `YEAR_END=2030`, `HEADER_H=96`, `RULER_H=48`, `HIST_H=72`,
-`BUFFER=600` (px at each end).
+Layout top→bottom: header (title, minimap, search) · era nav bar (fades when idle) ·
+art-movement bands (3 rows) · event rows above the ruler · ruler with date labels · event
+rows below · historical pills (2 rows) fixed to bottom.
+
+Constants: `YEAR_START=-15000`, `YEAR_END=2030`, `HEADER_H=96`, `ERA_BAR_H=32`,
+`RULER_H=24`, `HIST_H=64`, `BUFFER=600` (px at each end).
+Rows per side are computed by `calcGlobalRowCount()` (3–8) from the densest scale zone;
+same-year events are spread horizontally; `position` maps to a preferred row/side.
 
 Variable-density scale (px/year):
 ```
@@ -75,23 +83,27 @@ Behaviour:
 - Custom orange ring cursor (`cursor: none`); distance from screen centre drives scroll speed, dead zone in middle.
 - Search: button or `/`, searches all three types, orange highlight, click scrolls to event.
 - Minimap: white viewport box (8% fill), click/drag to navigate, orange dots = typography events.
-- Built-in admin: login-gated (SHA-256 hash in `ADMIN_HASH`), full-screen two-panel, tabs
-  Typography / Historical / Art Movements; saves via PATCH/POST.
+- Era nav: buttons jump to era start years; active era highlights as you scroll.
+- Deep links: opening a popup sets `#slug-of-event-name`; `resolveHash()` jumps + opens on load.
+- Mouse wheel is disabled (`preventDefault`); `Esc` closes popup/search/tooltip.
 
 ## Roadmap
 
-- Era quick-nav buttons; current-era indicator in header
-- Shareable deep links (`#gutenberg`); keyboard arrow navigation between events
+- Keyboard arrow navigation between events
 - Fill `fontName` for key events (EB Garamond, Futura, Gill Sans…); add images; richer descriptions
 - Static JSON export/publish step to remove API latency
-- Get `index.html` + `timeline.css` into git
+- Done: era quick-nav, current-era indicator, deep links, analytics
 
 ## Known issues
 
 - Write endpoints (POST/PATCH/DELETE) have **no authentication** — CORS doesn't stop
   non-browser clients. Anyone can edit or delete data with curl.
-- Admin credentials are hard-coded in the public admin repo's `middleware.js` and the
-  frontend's client-side hash. Both repos are public.
+- Admin credentials are hard-coded in the public admin repo's `middleware.js`. Both repos are public.
+- `timeline.css` still contains unused styles for the old built-in admin panel and login
+  modal (`#admin-panel`, `#adm-*`, `#login-*`, `#admin-btn`); `index.html` no longer has them.
+- `--orange-bg` is referenced in CSS but never defined.
+- Event names/descriptions are inserted with `innerHTML` unescaped (cards, search results),
+  so data from the open write endpoints could inject HTML/script into the public page.
 
 ## Workflow
 
