@@ -81,19 +81,46 @@ jobs:
           fi
           # mirror -R uploads new and changed files only. No --delete, so nothing
           # else in the site folder on DreamHost is ever removed.
+          if [[ "$DH_PATH" =~ ^[[:space:]] || "$DH_PATH" =~ [[:space:]]$ ]]; then
+            echo "::error::DREAMHOST_PATH starts or ends with a space or line break. Re-enter it without one."
+            exit 1
+          fi
+          echo "DREAMHOST_PATH is ${#DH_PATH} characters long"
+          # cmd:fail-exit stops at the first failed command, so a wrong DREAMHOST_PATH
+          # fails here instead of mirror quietly creating a new folder somewhere else.
           lftp "${AUTH[@]}" "sftp://$DH_HOST" -e "
-            set net:max-retries 2; set net:timeout 30;
-            mirror -R --verbose --no-perms --exclude-glob .DS_Store frontend/ \"$DH_PATH\";
+            set net:max-retries 2; set net:timeout 30; set cmd:fail-exit yes;
+            echo 'Login home folder:'; pwd;
+            cd \"$DH_PATH\";
+            echo 'Uploading into:'; pwd;
+            echo 'Before upload:'; cls -l;
+            mirror -R --verbose --no-perms --exclude-glob .DS_Store frontend/ .;
+            echo 'After upload:'; cls -l;
             bye"
 
       - name: Check the live site serves this version
         run: |
-          for f in index.html timeline.css; do
-            want=$(sha256sum "frontend/$f" | cut -d' ' -f1)
-            got=$(curl -fsSL -H 'Cache-Control: no-cache' "$SITE_URL/$f?v=$GITHUB_SHA" | sha256sum | cut -d' ' -f1 || true)
-            if [ "$want" = "$got" ]; then
-              echo "✓ $f is live"
-            else
-              echo "::warning::$SITE_URL/$f does not match this commit yet. Check DREAMHOST_PATH points at the site folder, or a cache may still be serving the old file."
-            fi
+          # Fails the run if the site still serves other files after ~1 minute,
+          # which almost always means DREAMHOST_PATH is not the site's web directory.
+          ok=0
+          for attempt in 1 2 3 4; do
+            ok=1
+            for f in index.html timeline.css; do
+              want=$(sha256sum "frontend/$f" | cut -d' ' -f1)
+              body=$(mktemp)
+              code=$(curl -sSL -o "$body" -w '%{http_code}' -H 'Cache-Control: no-cache' "$SITE_URL/$f?v=$GITHUB_SHA-$attempt" || true)
+              got=$(sha256sum "$body" | cut -d' ' -f1)
+              if [ "$want" = "$got" ]; then
+                echo "✓ $f is live"
+              else
+                ok=0
+                echo "✗ $f: HTTP $code, live $(wc -c < "$body") bytes, repo $(wc -c < "frontend/$f") bytes"
+              fi
+            done
+            if [ "$ok" = 1 ]; then break; fi
+            if [ "$attempt" -lt 4 ]; then sleep 20; fi
           done
+          if [ "$ok" != 1 ]; then
+            echo "::error::Upload finished but $SITE_URL still serves different files. DREAMHOST_PATH is probably not the site's web directory (DreamHost panel: Websites → Manage → timeline.counterspace.us → Web directory), or DREAMHOST_USER is not the user that owns the site."
+            exit 1
+          fi
