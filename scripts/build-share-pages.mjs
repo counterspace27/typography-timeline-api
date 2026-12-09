@@ -65,7 +65,7 @@ const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
 const STYLE = `<style>
 :root{--bg:#111110;--surface:#1e1e1b;--orange:#e8801a;--text:#ccc8bc;--dim:#706b60;--line:#2e2e2a}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:300 19px/1.5 'Crimson Pro',Georgia,serif}
+body{margin:0;background:var(--bg);color:#E8E8E8;font:300 19px/1.5 'Crimson Pro',Georgia,serif}
 main{max-width:720px;margin:0 auto;padding:48px 20px 80px}
 a{color:var(--orange)}
 .kicker,.meta,.date{font:400 11px/1.6 'DM Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
