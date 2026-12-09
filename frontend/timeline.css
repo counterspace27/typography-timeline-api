@@ -679,6 +679,11 @@
 }
 /* ── POPUP: META, RELATED, SOURCES ─────────────────────────────── */
 #popup-meta { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--text-dim); margin:-8px 0 14px; }
+#popup-share { display:inline-block; margin:0 0 14px; padding:5px 13px; font-family:'DM Mono',monospace; font-size:9px; letter-spacing:.14em; text-transform:uppercase; color:var(--orange); background:transparent; border:1px solid var(--orange-dim); border-radius:3px; cursor:none; transition:all .15s; }
+#popup-share:hover, #popup-share:focus-visible { background:var(--orange); color:var(--bg); border-color:var(--orange); }
+body.touch-mode #popup-share { cursor:pointer; padding:8px 14px; }
+noscript p { padding:24px; font-family:'Crimson Pro',serif; font-size:18px; color:var(--text); }
+noscript a { color:var(--orange); }
 .popup-section { margin-top:14px; padding-top:12px; border-top:1px solid #2e2e2a; }
 .popup-section-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:.15em; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px; }
 .popup-rel { display:grid; grid-template-columns:96px 1fr auto; gap:10px; align-items:baseline; width:100%; text-align:left;
