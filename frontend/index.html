@@ -31,7 +31,7 @@
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Crimson+Pro:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
 <!-- Bump ?v= whenever timeline.css changes, so browsers and caches fetch the new file -->
-<link rel="stylesheet" href="timeline.css?v=2026-12-09">
+<link rel="stylesheet" href="timeline.css?v=2026-12-09b">
 <!-- Kept inline so screen-reader-only text stays hidden even if an old timeline.css is cached -->
 <style>.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}</style>
 <!-- Google Analytics -->
@@ -94,11 +94,11 @@ gtag('config', 'G-1TVQ0T42R7');
 
 <div id="popup" role="dialog" aria-labelledby="popup-title" aria-describedby="popup-desc" aria-hidden="true">
   <div id="popup-box">
+    <button id="popup-share" type="button" aria-label="Share event" title="Share event"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></g></svg></button>
     <button id="popup-x" onclick="closePopup()" aria-label="Close">&#10005;</button>
     <div id="popup-date"></div>
     <h2 id="popup-title"></h2>
     <div id="popup-meta"></div>
-    <button id="popup-share" type="button">Share event</button>
     <img id="popup-img" src="" alt="">
     <div id="popup-desc"></div>
     <div class="popup-clear"></div>
@@ -1068,11 +1068,19 @@ function shareUrlFor(ev) { return SITE_URL + '/e/' + encodeURIComponent(slugFor(
 
 const shareBtn = document.getElementById('popup-share');
 let shareResetTimer = null;
+// Round icon button: a "copied" state swaps in a tick for 2s and says so to screen readers
+function resetShareBtn() {
+  shareBtn.classList.remove('copied');
+  shareBtn.setAttribute('aria-label', 'Share event');
+  shareBtn.title = 'Share event';
+}
 function shareFeedback(msg) {
-  shareBtn.textContent = msg;
+  shareBtn.classList.add('copied');
+  shareBtn.setAttribute('aria-label', msg);
+  shareBtn.title = msg;
   announce(msg);
   clearTimeout(shareResetTimer);
-  shareResetTimer = setTimeout(() => { shareBtn.textContent = 'Share event'; }, 2000);
+  shareResetTimer = setTimeout(resetShareBtn, 2000);
 }
 shareBtn.addEventListener('click', async e => {
   e.stopPropagation();
@@ -1104,7 +1112,7 @@ async function showPopup(ev) {
     popupReturnFocus = a && a !== document.body && !document.getElementById('popup').contains(a) ? a : null;
   }
   popupEv = ev;
-  shareBtn.textContent = 'Share event';
+  clearTimeout(shareResetTimer); resetShareBtn();
   history.replaceState(null, '', '#' + slugFor(ev));
   track('select_content', { content_type: 'typography_event', item_id: ev.name });
 
