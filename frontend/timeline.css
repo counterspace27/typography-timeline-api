@@ -215,7 +215,7 @@
   #popup-title { font-weight:600; font-size:24px; font-family:'Crimson Pro',serif; font-weight:600; color:var(--text); margin-bottom:14px; line-height:1.2; }
   #popup-img { width:140px; height:105px; object-fit:cover; float:left; margin:0 16px 10px 0; border-radius:2px; }
   #popup-img.hidden { display:none; }
-  #popup-desc { font-size:14px; line-height:1.7; color:var(--text-dim); font-family:'Crimson Pro',serif; }
+  #popup-desc { font-size:14px; line-height:1.7; color:var(--white); font-family:'Crimson Pro',serif; }
   .popup-clear { clear:both; }
   /* ART TOOLTIP */
   #art-tt { position:fixed; z-index:300; opacity:0; pointer-events:none; transition:opacity .18s; }
