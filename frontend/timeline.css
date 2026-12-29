@@ -769,7 +769,7 @@ noscript a { color:var(--orange); }
   .t-info { max-width:140px; }
   .t-info-name { font-size:12px; }
 
-  #art-tt-box { width:auto; max-width:calc(100vw - 20px); }
+  #art-tt-box { width:360px; max-width:calc(100vw - 40px); }
 
   #search-panel {
     top:8px; bottom:auto; width:calc(100vw - 16px);

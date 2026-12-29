@@ -31,7 +31,7 @@
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Crimson+Pro:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
 <!-- Bump ?v= whenever timeline.css changes, so browsers and caches fetch the new file -->
-<link rel="stylesheet" href="timeline.css?v=2026-12-09b">
+<link rel="stylesheet" href="timeline.css?v=2026-12-28">
 <!-- Kept inline so screen-reader-only text stays hidden even if an old timeline.css is cached -->
 <style>.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}</style>
 <!-- Google Analytics -->
@@ -391,12 +391,35 @@ function buildHistBar(bar) {
   });
 }
 
+// All movements share one line. Many overlap in time (Dada and Bauhaus both fall
+// inside Futurism), so each one is drawn from its start until the next one
+// starts; the popup still shows its full dates. If two start so close together
+// that the label wouldn't fit, the later one is nudged right.
+const ART_LINE_Y = 32;
+const ART_GAP    = 8;
+function layoutArtMovements() {
+  const labelW = mv => mv.name.length * 8 + 8;   // 11px DM Mono + letter-spacing
+  const items = artMovements
+    .map(mv => ({ mv, x1: y2x(mv.start), x2: y2x(mv.end) }))
+    .sort((a, b) => a.x1 - b.x1 || a.x2 - b.x2);
+  items.forEach((it, i) => {
+    const prev = items[i - 1];
+    if (prev) it.x1 = Math.max(it.x1, prev.x1 + labelW(prev.mv) + ART_GAP);
+  });
+  items.forEach((it, i) => {
+    const next = items[i + 1];
+    it.x2 = Math.max(it.x2, it.x1 + labelW(it.mv));
+    if (next) it.x2 = Math.min(it.x2, next.x1 - ART_GAP);
+  });
+  return items;
+}
+
 function buildArtMovements(aboveH, rulerTop) {
   // Landscape phones don't have the height for the bands; movements stay searchable
   if (shortScreen) return;
-  artMovements.forEach((mv, i) => {
-    const x1 = y2x(mv.start), x2 = y2x(mv.end), w = x2 - x1;
-    const row = Number.isInteger(mv.row) && mv.row >= 0 && mv.row <= 2 ? mv.row : i % 3, topY = 28 + row * 28;
+  const topY = ART_LINE_Y;
+  layoutArtMovements().forEach(({ mv, x1, x2 }) => {
+    const w = x2 - x1;
     const el = document.createElement('div');
     el.className = 'art-mv';
     el.tabIndex = 0;
@@ -408,16 +431,16 @@ function buildArtMovements(aboveH, rulerTop) {
     el.style.top    = topY + 'px';
     el.style.height = (rulerTop - topY - 8) + 'px';
     el.innerHTML    = '<span class="art-mv-label">' + esc(mv.name) + '</span>';
-    const toggle = () => {
+    const toggle = clientX => {
       const tt = document.getElementById('art-tt');
       if (tt.classList.contains('on') && tt.dataset.active === mv.name) {
         hideArtTT();
       } else {
-        showArtTT(mv);
+        showArtTT(mv, x1, x2, clientX);
         tt.dataset.active = mv.name;
       }
     };
-    el.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+    el.addEventListener('click', e => { e.stopPropagation(); toggle(e.clientX); });
     el.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); }
     });
@@ -458,7 +481,7 @@ function buildTypoEvents(aboveH, belowH, rulerTop) {
   const CARD_W    = shortScreen ? 190 : compact ? 185 : 215;
   const CARD_HALF = CARD_W / 2;
   const GAP       = 10;
-  const ART_H     = shortScreen ? 4 : 90;
+  const ART_H     = shortScreen ? 4 : ART_LINE_Y + 12;
   navItems = [];
 
   // Sort by x first so jitter and row assignment both work left-to-right
@@ -870,7 +893,7 @@ function applyScroll() {
 // CURSOR SCROLL ENGINE
 // ===================================================================
 function getVel() {
-  if (blocked || mmDrag || touchMode) return 0;
+  if (blocked || artTT || mmDrag || touchMode) return 0;   // hold still while a popup is open
   const center = window.innerWidth / 2;
   const dz     = window.innerWidth * 0.12;
   const dist   = cursorX - center;
@@ -898,6 +921,7 @@ function tick() {
     document.querySelector('#zone-l .z-arr').style.opacity = scrollVel < -1 ? Math.min(1, Math.abs(scrollVel) / 20) : 0;
     document.querySelector('#zone-r .z-arr').style.opacity = scrollVel >  1 ? Math.min(1, scrollVel / 20)          : 0;
   }
+  positionArtTT();
   requestAnimationFrame(tick);
 }
 
@@ -1233,19 +1257,29 @@ function closePopup() {
 // ===================================================================
 // ART TOOLTIP
 // ===================================================================
-function showArtTT(mv) {
+let artTT = null;   // open tooltip: { x1, x2, anchor, w } in timeline px
+function showArtTT(mv, x1, x2, clientX) {
   document.getElementById('att-dates').textContent = mv.datesLabel;
   document.getElementById('att-name').textContent  = mv.name;
   document.getElementById('att-desc').textContent  = mv.desc;
-  const x1  = y2x(mv.start) - scrollX, x2 = y2x(mv.end) - scrollX;
-  const mid = (x1 + x2) / 2, tw = 360;
-  const tt  = document.getElementById('art-tt');
-  const w   = Math.min(tw, window.innerWidth - 20);
-  tt.style.left = Math.max(10, Math.min(mid - w / 2, window.innerWidth - w - 10)) + 'px';
-  tt.style.top  = (TIMELINE_TOP + 10) + 'px';
+  const tt = document.getElementById('art-tt');
+  tt.style.left = '0px';   // measure at full width, not squeezed against the right edge
+  // Open where the line was clicked; from the keyboard, mid-way along its visible part
+  const sx = clientX || (Math.max(x1 - scrollX, 0) + Math.min(x2 - scrollX, window.innerWidth)) / 2;
+  artTT = { x1, x2, anchor: sx + scrollX, w: tt.offsetWidth };
+  tt.style.top = (TIMELINE_TOP + ART_LINE_Y + 12) + 'px';
   tt.classList.add('on');
+  positionArtTT();
 }
-function hideArtTT() { document.getElementById('art-tt').classList.remove('on'); }
+// Keeps the tooltip with its line while the timeline moves, always fully on screen
+function positionArtTT() {
+  if (!artTT) return;
+  if (artTT.x2 < scrollX || artTT.x1 > scrollX + window.innerWidth) { hideArtTT(); return; }
+  const m = 20, left = artTT.anchor - scrollX - artTT.w / 2;
+  document.getElementById('art-tt').style.left =
+    Math.max(m, Math.min(left, window.innerWidth - artTT.w - m)) + 'px';
+}
+function hideArtTT() { artTT = null; document.getElementById('art-tt').classList.remove('on'); }
 
 // ===================================================================
 // KEYBOARD
@@ -1334,6 +1368,7 @@ window.addEventListener('wheel', e => {
 let resizeTimer = null, pendingResize = false, lastW = window.innerWidth;
 function rebuildKeepingCenter() {
   const center = scrollX + lastW / 2;
+  hideArtTT();
   buildTimeline();
   lastW = window.innerWidth;
   scrollX = center - window.innerWidth / 2;
