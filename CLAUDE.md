@@ -99,7 +99,8 @@ Behaviour:
 - `fontName` set → popup shows Google Fonts specimen (21/24px) + Google Fonts & Adobe Fonts links.
 - Custom orange ring cursor (`cursor: none`); distance from screen centre drives scroll speed, dead zone in middle.
 - Search: button or `/`, searches all three types, orange highlight, click scrolls to event.
-- Minimap: white viewport box (8% fill), click/drag to navigate, orange dots = typography events.
+- Minimap: white viewport box (8% fill), click/drag to navigate. Each event is a 3px square
+  stacked in its column: orange = has a description (opens a popup), grey = label only (incl. historical).
 - Era nav: buttons jump to era start years; active era highlights as you scroll.
 - Deep links: opening a popup sets `#slug-of-event-name`; `resolveHash()` jumps + opens on load.
 - Sharing: round share icon beside the popup close button copies (or native-shares on phones) `/e/<slug>/`. Those pages,
