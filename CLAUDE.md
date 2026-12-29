@@ -62,7 +62,7 @@ TypographyEvent(id, year INTEGER /* negative = BCE */, dateLabel, name,
   slug /* unique deep-link id, auto from name */, specimenText, fontIsProxy /* 0|1 */, imageCredit,
   createdAt, updatedAt)
 HistoricalEvent(id, year, dateLabel, name, createdAt, updatedAt)
-ArtMovement(id, startYear, endYear, datesLabel, name, description, row /* 0-2 or NULL = auto */, createdAt, updatedAt)
+ArtMovement(id, startYear, endYear, datesLabel, name, description, row /* unused by the timeline since it went to one row */, createdAt, updatedAt)
 EventLink(id, fromId, toId, kind /* related|influenced|revival_of|successor_of|same_designer */, createdAt)
 ```
 Schema changes: add a file under `migrations/`, and make them additive. `ensureSchema()` in
@@ -76,7 +76,7 @@ Data loads from the API on page load (`loadFromAPI()`), mapping API fields to sh
 (`description→desc`, `imageUrl→img`, `position→pos`, `startYear→start`, `endYear→end`).
 
 Layout top→bottom: header (title, minimap, search) · era nav bar (fades when idle) ·
-art-movement bands (3 rows) · event rows above the ruler · ruler with date labels · event
+art-movement line (1 row; each drawn until the next starts) · event rows above the ruler · ruler with date labels · event
 rows below · historical pills (2 rows) fixed to bottom.
 
 Constants: `YEAR_START=-15000`, `YEAR_END=2030`, `RULER_H=24`, `BUFFER=600` (px at each end).
