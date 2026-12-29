@@ -754,8 +754,8 @@ function buildMinimap() {
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const ctx = canvas.getContext('2d');
-  // Same scale as the viewport box, which includes the buffer at each end
-  const toX = year => (y2x(year) + BUFFER) / (TOTAL_W + BUFFER * 2) * canvas.width;
+  // Same scale as the viewport box (y2x already includes the left buffer)
+  const toX = year => y2x(year) / (TOTAL_W + BUFFER * 2) * canvas.width;
 
   ctx.fillStyle = 'rgba(232,128,26,0.1)';
   artMovements.forEach(mv => {
