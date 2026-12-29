@@ -94,7 +94,7 @@ Variable-density scale (px/year):
 ```
 
 Behaviour:
-- Event with description → dark card, thumbnail, connector, ruler dot, popup on click.
+- Event with description → dark card, thumbnail (text-only card if no image), connector, ruler dot, popup on click.
   No description → grey text label, not clickable.
 - `fontName` set → popup shows Google Fonts specimen (21/24px) + Google Fonts & Adobe Fonts links.
 - Custom orange ring cursor (`cursor: none`); distance from screen centre drives scroll speed, dead zone in middle.
