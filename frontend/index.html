@@ -757,11 +757,6 @@ function buildMinimap() {
   // Same scale as the viewport box (y2x already includes the left buffer)
   const toX = year => y2x(year) / (TOTAL_W + BUFFER * 2) * canvas.width;
 
-  ctx.fillStyle = 'rgba(232,128,26,0.1)';
-  artMovements.forEach(mv => {
-    ctx.fillRect(toX(mv.start), 0, toX(mv.end) - toX(mv.start), canvas.height);
-  });
-
   const size = Math.max(1, Math.round(MM_PX * dpr));
   const gap  = Math.max(1, Math.round(MM_GAP * dpr));
   const step = size + gap;
