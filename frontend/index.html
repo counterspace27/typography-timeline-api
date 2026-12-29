@@ -741,32 +741,55 @@ document.getElementById('era-bar').addEventListener('click', e => {
 // ===================================================================
 // MINIMAP
 // ===================================================================
+// Each event is one small square on a grid, stacked up from the bottom of its column.
+// Orange = opens a popup (has a description), grey = label only.
+const MM_PX = 3, MM_GAP = 1;
+
 function buildMinimap() {
   const track  = document.getElementById('mm-track');
   const canvas = document.getElementById('mm-canvas');
-  const W = track.offsetWidth, H = track.offsetHeight;
-  canvas.width = W; canvas.height = H;
+  const W = track.clientWidth, H = track.clientHeight;
+  // Work in device pixels so the squares stay sharp on high-density screens
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, W, H);
-  const xs = W / TOTAL_W;
+  // Same scale as the viewport box, which includes the buffer at each end
+  const toX = year => (y2x(year) + BUFFER) / (TOTAL_W + BUFFER * 2) * canvas.width;
 
+  ctx.fillStyle = 'rgba(232,128,26,0.1)';
   artMovements.forEach(mv => {
-    const mx = y2x(mv.start) * xs;
-    const mw = (y2x(mv.end) - y2x(mv.start)) * xs;
-    ctx.fillStyle = 'rgba(232,128,26,0.1)';
-    ctx.fillRect(mx, 0, mw, H);
+    ctx.fillRect(toX(mv.start), 0, toX(mv.end) - toX(mv.start), canvas.height);
   });
-  typoEvents.forEach(ev => {
-    const mx = y2x(ev.year) * xs;
-    ctx.fillStyle = 'rgba(232,128,26,0.8)';
-    ctx.fillRect(Math.round(mx), 3, 2, H - 6);
-  });
-  histEvents.forEach(ev => {
-    const mx = y2x(ev.year) * xs;
-    ctx.fillStyle = 'rgba(150,140,120,0.35)';
-    ctx.fillRect(Math.round(mx), H - 5, 1, 5);
-  });
+
+  const size = Math.max(1, Math.round(MM_PX * dpr));
+  const gap  = Math.max(1, Math.round(MM_GAP * dpr));
+  const step = size + gap;
+  const cols = Math.floor((canvas.width - gap) / step);
+  const rows = Math.floor((canvas.height - gap) / step);
+  if (cols < 1 || rows < 1) { updateMMVP(); return; }
+  const filled = new Array(cols).fill(0);
+
+  // When a column is full, use the nearest one with room
+  const findCol = c => {
+    for (let d = 0; d < cols; d++) {
+      if (c - d >= 0 && filled[c - d] < rows) return c - d;
+      if (c + d < cols && filled[c + d] < rows) return c + d;
+    }
+    return -1;
+  };
+  const drawPixels = (events, color) => {
+    ctx.fillStyle = color;
+    events.slice().sort((a, b) => a.year - b.year).forEach(ev => {
+      const c = findCol(Math.max(0, Math.min(cols - 1, Math.floor(toX(ev.year) / step))));
+      if (c < 0) return;
+      ctx.fillRect(gap + c * step, canvas.height - (filled[c] + 1) * step, size, size);
+      filled[c]++;
+    });
+  };
+  const opens = ev => !!(ev.desc && ev.desc.trim());
+  drawPixels(histEvents.concat(typoEvents.filter(ev => !opens(ev))), '#8f897b');
+  drawPixels(typoEvents.filter(opens), '#e8801a');
   updateMMVP();
 }
 
