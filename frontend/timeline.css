@@ -182,7 +182,7 @@
   .t-card {
     background:var(--surface); border:1px solid var(--surface2);
     border-radius:3px; padding:9px 12px; display:flex; gap:10px; align-items:center;
-    min-width:160px; max-width:230px; transition:border-color .18s,background .18s;
+    min-width:160px; max-width:230px; min-height:66px; transition:border-color .18s,background .18s;
   }
   .t-card:hover { border-color:var(--orange); background:var(--highlight); }
   .t-evt:focus-visible { outline:none; }
@@ -762,7 +762,7 @@ noscript a { color:var(--orange); }
   #zone-l, #zone-r { display:none; }
 
   /* Compact cards (sizes match CARD_W/CARD_H in buildTypoEvents) */
-  .t-card { padding:6px 8px; gap:8px; min-width:0; max-width:190px; }
+  .t-card { padding:6px 8px; gap:8px; min-width:0; min-height:48px; max-width:190px; }
   .t-thumb { width:34px; height:34px; font-size:15px; }
   .t-date { font-size:10px; margin-bottom:2px; }
   .t-name { font-size:13px; line-height:1.25; }
@@ -789,7 +789,7 @@ noscript a { color:var(--orange); }
   #era-bar { display:none; }
   .t-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:176px; }
   .h-pill { padding:3px 10px; font-size:10px; }
-  .t-card { padding:6px 10px; gap:8px; min-width:0; max-width:200px; }
+  .t-card { padding:6px 10px; gap:8px; min-width:0; min-height:0; max-width:200px; }
   .t-thumb { display:none; }
   .t-date { font-size:10px; margin-bottom:2px; }
   .t-name { font-size:13px; line-height:1.25; }
